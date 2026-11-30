@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove bank data, account numbers, keys, tokens, passphrases, hostnames and
+        IP addresses from everything you paste. Report security problems privately instead, from the
+        Security tab.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Where does Bridge run?
+      description: For example Unraid 7 with Docker Compose, reached through Tailscale.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, with private details removed
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed bank data, secrets and personal details.
+          required: true

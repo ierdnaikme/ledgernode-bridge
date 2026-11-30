@@ -1,7 +1,45 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
+# scripts/check-public-tree.sh fails if any tracked file matches a rule here, so a file added with
+# `git add -f` is caught.
+
+# Plans, designs, reviews and working notes stay local. Guides for people who run Bridge go in
+# docs/guide/, which is tracked.
+docs/*
+!docs/guide/
+/plans/
+/CLAUDE.md
+/CONTEXT.md
+/IMPROVEMENTS.md
+/PLAN*.md
+/REVIEW*.md
+/TODO.md
+CLAUDE.local.md
+.claude/
+.enjoy-*/
+
+# Key material and settings
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+.env
+.env.*
+!.env.example
+
+# Runtime data
+/data/
+/identity/
+*.lnx
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.tar
+
 # Binaries for programs and plugins
+/lnbridge
 *.exe
 *.exe~
 *.dll
@@ -13,22 +51,19 @@
 
 # Code coverage profiles and other test artifacts
 *.out
+*.prof
 coverage.html
 coverage.txt
 coverage.xml
 *.coverprofile
 profile.cov
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
 # Go workspace file
 go.work
 go.work.sum
 
-# env file
-.env
-
-# Editor/IDE
-# .idea/
-# .vscode/
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+*.swp

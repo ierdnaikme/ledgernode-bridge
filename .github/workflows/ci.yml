@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tree:
+    name: Public tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has_go: ${{ steps.detect.outputs.has_go }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for files and text that must not be published
+        run: scripts/check-public-tree.sh
+
+      - name: Check shell scripts
+        run: git ls-files -z '*.sh' '.githooks/*' | xargs -0 shellcheck
+
+      # The Go job is skipped until the first Go file lands. With no packages, vet and lint fail.
+      - name: Look for Go code
+        id: detect
+        shell: bash
+        run: |
+          if [[ -n "$(git ls-files '*.go')" ]]; then
+            echo "has_go=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_go=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  go:
+    name: Go
+    needs: tree
+    if: needs.tree.outputs.has_go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      # Each check runs even if an earlier one failed, so one run reports every problem.
+      - name: Check formatting
+        shell: bash
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [[ -n "${unformatted}" ]]; then
+            echo "These Go files need gofmt:"
+            echo "${unformatted}"
+            exit 1
+          fi
+
+      - name: Check that go.mod is tidy
+        if: ${{ !cancelled() }}
+        run: go mod tidy -diff
+
+      - name: Vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+
+      - name: Test with race detector
+        if: ${{ !cancelled() }}
+        run: go test -race ./...
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+      - name: Scan for known vulnerabilities
+        if: ${{ !cancelled() }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
