@@ -41,7 +41,7 @@ func TestKillAndIOErrorAtEveryPoint(t *testing.T) {
 		mode string
 		ops  []string
 	}{
-		{ModeKill, []string{"marker", "open-close"}},
+		{ModeKill, []string{"marker", "open-close", "outbox-ack"}},
 		{ModeIOError, []string{"marker"}},
 		{ModePowerCut, []string{"marker"}},
 	} {
@@ -65,12 +65,22 @@ func TestControlBrokenStepFails(t *testing.T) {
 	}
 }
 
+// Control for the outbox: deleting stored statements before writing the new manifest must be
+// caught by front's decision check after a crash between the two.
+func TestControlOutboxBrokenStepFails(t *testing.T) {
+	t.Setenv("LNB_TEST_MUTANT", "statements-before-manifest")
+	if n := failures(run(t, ModeKill, "outbox-ack")); n == 0 {
+		t.Fatal("deleting statements before writing the manifest went unnoticed")
+	}
+}
+
 func TestFullDiskAtEveryPoint(t *testing.T) {
 	dir := os.Getenv("LNB_CRASHCHECK_SMALL_FS")
 	if dir == "" {
 		t.Skip("not run: set LNB_CRASHCHECK_SMALL_FS to a size-limited tmpfs (scripts/crashcheck.sh does)")
 	}
-	results, err := Run(context.Background(), os.Args[0], ModeFullDisk, []string{"open-close", "change-passphrase"}, dir)
+	results, err := Run(context.Background(), os.Args[0], ModeFullDisk,
+		[]string{"open-close", "change-passphrase", "outbox-build", "outbox-ack", "outbox-reject", "outbox-repair"}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}

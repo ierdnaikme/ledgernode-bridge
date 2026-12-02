@@ -172,6 +172,9 @@ func (s *Session) voidDamaged(ctx context.Context, d outbox.Delivery, now time.T
         WHERE recipient_id = ?`, d.Recipient.Bytes()); err != nil {
 		return fmt.Errorf("vault: raise the manifest version: %w", err)
 	}
+	if err := durable.Point("repair.commit"); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

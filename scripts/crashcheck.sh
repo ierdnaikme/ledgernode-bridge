@@ -23,4 +23,6 @@ exec docker run --rm --user 65532:65532 \
     echo "control: an open that removes the checksum file before its marks was noticed"
     LNB_TEST_MUTANT=pointer-no-dirsync /tmp/crashcheck -mode powercut -ops change-passphrase -work /tmp/control-power -expect-failures >/tmp/control-power.log
     echo "control: a pointer written without syncing its directory was noticed"
+    LNB_TEST_MUTANT=statements-before-manifest /tmp/crashcheck -mode kill -ops outbox-ack -work /tmp/control-outbox -expect-failures >/tmp/control-outbox.log
+    echo "control: deleting stored statements before writing the manifest was noticed"
   '

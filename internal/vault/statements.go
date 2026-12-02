@@ -124,6 +124,16 @@ func (s *Session) applyStatements(ctx context.Context, now time.Time) (Statement
 
 	// The manifest, then the statements, then the batch files: in another order front refuses good
 	// acknowledgements for a while, or the manifest lists files that are gone.
+	if mutant("statements-before-manifest") {
+		for _, f := range files {
+			path := s.root.StatementPath(recipient, f.exportID, f.reject)
+			if drop[path] {
+				if err := removeIfUnchanged(path, f.bytes); err != nil {
+					return out, err
+				}
+			}
+		}
+	}
 	key, err := state.ReadSigningKey(ctx, s.db.DB)
 	if err != nil {
 		return out, err

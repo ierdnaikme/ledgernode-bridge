@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -15,21 +16,35 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/sqlcipher"
+	vaultstate "github.com/ierdnaikme/ledgernode-bridge/internal/state"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
 )
 
+// batchRecord is one prepared batch, saved for the later verify step.
+type batchRecord struct {
+	ExportID     string
+	Number       int
+	LastRevision int64
+}
+
 // state is what prepare leaves for the later steps: every secret, old and new, and the gate as it was
 // before the operation.
 type state struct {
-	Passphrase    string
-	NewPassphrase string
-	Recovery      []byte
-	NewRecovery   []byte
-	Recipient     string
-	Device        []byte
-	OldGate       []byte
+	Passphrase     string
+	NewPassphrase  string
+	Recovery       []byte
+	NewRecovery    []byte
+	Recipient      string
+	Device         []byte
+	OldGate        []byte
+	BankPublic     []byte
+	PhoneSigning   []byte
+	PhoneRecipient []byte
+	Account        string
+	Delivery       string
+	Batches        []batchRecord
 }
 
 type harness struct {
@@ -58,7 +73,11 @@ func (h *harness) load() error {
 type operation struct {
 	// recovery and paired say what prepare makes besides the vault.
 	recovery, paired bool
-	run              func(ctx context.Context, h *harness) error
+	// setup runs at the end of prepare, after setup and pairing.
+	setup func(ctx context.Context, h *harness) error
+	run   func(ctx context.Context, h *harness) error
+	// beforeOpen runs in verify before the recovery open, to check what front answers after a crash.
+	beforeOpen func(ctx context.Context, h *harness) error
 	// check runs after the generic checks, with the passphrase that opens now.
 	check func(ctx context.Context, h *harness, current *gate.Gate, pass string) error
 }
@@ -95,6 +114,11 @@ func (o operation) prepare(ctx context.Context, h *harness) error {
 			return err
 		}
 	}
+	if o.setup != nil {
+		if err := o.setup(ctx, h); err != nil {
+			return err
+		}
+	}
 	h.st.NewRecovery = randomBytes(32)
 	p, err := h.root.ReadPointer()
 	if err != nil {
@@ -127,16 +151,26 @@ func (h *harness) pair(ctx context.Context, s *vault.Session) error {
 	if err != nil {
 		return err
 	}
-	signing, _ := wire.DeriveP256(randomBytes(32))
-	recipientKey, _ := wire.DeriveP256(randomBytes(32))
+	signing, signingPriv := wire.DeriveP256(randomBytes(32))
+	recipientKey, recipientPriv := wire.DeriveP256(randomBytes(32))
+	h.st.PhoneSigning, h.st.PhoneRecipient = signingPriv, recipientPriv
+	bankKey, err := vaultstate.ReadSigningKey(ctx, s.DB().DB)
+	if err != nil {
+		return err
+	}
+	h.st.BankPublic = bankKey.Public().(ed25519.PublicKey)
 	if _, err := s.DB().ExecContext(ctx, `INSERT INTO slots(slot_id, kind, recipient_id, public_key, wrapper_enc,
         wrapper_ct, created_at) VALUES (?, 'device', ?, ?, ?, ?, 0)`,
 		slotID.Bytes(), recipient.Bytes(), slot.Public, w.Enc, w.CT); err != nil {
 		return err
 	}
-	_, err = s.DB().ExecContext(ctx, `INSERT INTO pairing(singleton, recipient_id, slot_id, installation_id,
+	if _, err := s.DB().ExecContext(ctx, `INSERT INTO pairing(singleton, recipient_id, slot_id, installation_id,
         token_sha256, signing_key, recipient_key, recipient_key_id, paired_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, 0)`,
-		recipient.Bytes(), slotID.Bytes(), wire.NewUUID().Bytes(), randomBytes(32), signing, recipientKey, randomBytes(32))
+		recipient.Bytes(), slotID.Bytes(), wire.NewUUID().Bytes(), randomBytes(32), signing, recipientKey, randomBytes(32)); err != nil {
+		return err
+	}
+	_, err = s.DB().ExecContext(ctx, `INSERT INTO pairing_outbox(recipient_id, watermark, manifest_version)
+        VALUES (?, 0, 0)`, recipient.Bytes())
 	return err
 }
 
@@ -312,6 +346,11 @@ func checkPassphraseChange(_ context.Context, h *harness, current *gate.Gate, pa
 
 // verify opens what the operation left with whichever passphrase opens it, and checks it.
 func (h *harness) verify(ctx context.Context, op operation) error {
+	if op.beforeOpen != nil {
+		if err := op.beforeOpen(ctx, h); err != nil {
+			return fmt.Errorf("before open: %w", err)
+		}
+	}
 	var pass string
 	for _, p := range []string{h.st.Passphrase, h.st.NewPassphrase} {
 		s, err := vault.Open(ctx, h.root, vault.Passphrase([]byte(p)), h.now)
