@@ -65,6 +65,16 @@ func (r Root) OutboxDir(recipientID wire.UUID) string {
 	return filepath.Join(r.OutboxRoot(), recipientID.String())
 }
 
+// ManifestPath is the pairing's signed manifest, /data/outbox/<recipient_id>/manifest.
+func (r Root) ManifestPath(recipientID wire.UUID) string {
+	return filepath.Join(r.OutboxDir(recipientID), "manifest")
+}
+
+// BatchPath is one batch file, /data/outbox/<recipient_id>/<export_id>.lnx.
+func (r Root) BatchPath(recipientID, exportID wire.UUID) string {
+	return filepath.Join(r.OutboxDir(recipientID), exportID.String()+".lnx")
+}
+
 // JobsDir holds front's job records.
 func (r Root) JobsDir() string { return filepath.Join(r.Data, "jobs") }
 
