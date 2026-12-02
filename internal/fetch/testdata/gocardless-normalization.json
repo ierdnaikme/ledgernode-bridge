@@ -1,0 +1,673 @@
+[
+  {
+    "name": "booked debit",
+    "input": {
+      "entryReference": "REF-1",
+      "bookingDate": "2026-08-01",
+      "valueDate": "2026-08-02",
+      "transactionAmount": {
+        "amount": "-12.34",
+        "currency": "EUR"
+      },
+      "creditorName": " Grocery Store ",
+      "debtorName": "Salary Payer",
+      "remittanceInformationUnstructuredArray": [
+        " CARD PURCHASE ",
+        "",
+        "Coffee"
+      ]
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": "REF-1",
+      "booking_date": "2026-08-01",
+      "value_date": "2026-08-02",
+      "amount": "12.34",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "CARD PURCHASE",
+        "Coffee"
+      ],
+      "counterparty_name": "Grocery Store"
+    },
+    "digest": "49e8b2222809efbcfe2c53cb30e17e5590186cd8ae1ddf389f4d28526343a114"
+  },
+  {
+    "name": "credit names debtor",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "100.00",
+        "currency": "EUR"
+      },
+      "creditorName": "Us",
+      "debtorName": "Salary Payer"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "100.00",
+      "currency": "EUR",
+      "credit_debit": "credit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": "Salary Payer"
+    },
+    "digest": "69d0193869570b231c195eaff0e232db56fac1683eb9b37eefc40d1a07f77c7a"
+  },
+  {
+    "name": "amount as json number",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": -12.50,
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "12.50",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "36389f7e844950632f5b881ccb53d6480b56838b1a5413770f6b5ff0c1b39cc0"
+  },
+  {
+    "name": "negative zero is a debit",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-0.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "0.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "cfbce912292cd0af3d1187067f8c06729115cc0a4fa081abcaa3d5318736de6c"
+  },
+  {
+    "name": "explicit plus sign is a credit",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "+5.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "5.00",
+      "currency": "EUR",
+      "credit_debit": "credit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "bb35908f368a3eb01e475c2ada44639696215d16cff041c4860bf3fab62a1385"
+  },
+  {
+    "name": "value date fallback",
+    "input": {
+      "valueDate": "2026-08-02",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-02",
+      "value_date": "2026-08-02",
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "d72d0b38235dfafdc60d4ce795f678d5360e082ac16530d28b507ccef0953cf8"
+  },
+  {
+    "name": "booking date-time fallback",
+    "input": {
+      "bookingDateTime": "2026-08-03T10:00:00Z",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-03",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "52b7f97a9dc6e088849686737abf738898b092c86d1f000df2e3a8868367a568"
+  },
+  {
+    "name": "value date-time fallback with space",
+    "input": {
+      "valueDateTime": "2026-08-04 10:00:00",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-04",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "412cf61949da86e19c44fbcaafb14dc4649efc7e6d6f0a81bd917a9c87a85428"
+  },
+  {
+    "name": "date-time ten characters only",
+    "input": {
+      "bookingDateTime": "2026-08-05",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-05",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "2907100bbefa0e87475974f780653448e879fbf29a65ad78760fc27bcc1adf82"
+  },
+  {
+    "name": "invalid date prefix is unusable",
+    "input": {
+      "bookingDateTime": "2026-08-03X10",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "unusable": true
+  },
+  {
+    "name": "no date is unusable",
+    "input": {
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "unusable": true
+  },
+  {
+    "name": "two leading signs are unusable",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-+1.00",
+        "currency": "EUR"
+      }
+    },
+    "unusable": true
+  },
+  {
+    "name": "garbage amount is unusable",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "abc",
+        "currency": "EUR"
+      }
+    },
+    "unusable": true
+  },
+  {
+    "name": "empty amount is unusable",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "",
+        "currency": "EUR"
+      }
+    },
+    "unusable": true
+  },
+  {
+    "name": "structured reference appended",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      },
+      "remittanceInformationUnstructuredArray": [
+        "Invoice 7"
+      ],
+      "remittanceInformationStructured": "RF18 5390 0754 7034"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "Invoice 7",
+        "RF18 5390 0754 7034"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "b97b95909e96213474803b61cdd66405e2b2eef875136d8e52716be020d9cfc6"
+  },
+  {
+    "name": "structured reference not repeated",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      },
+      "remittanceInformationUnstructured": "RF18",
+      "remittanceInformationStructured": " RF18 "
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "RF18"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "57e7901e3ba4bf4cc4041c337b24068e5ba2bb3cd0bd84af4a274a606e08837a"
+  },
+  {
+    "name": "unstructured string used without array",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      },
+      "remittanceInformationUnstructured": " Rent "
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "Rent"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "db8f68676f30f277b8ade9af235f64fd55aa13876f6cab584963802e763a8f23"
+  },
+  {
+    "name": "array wins over string",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      },
+      "remittanceInformationUnstructured": "ignored",
+      "remittanceInformationUnstructuredArray": [
+        "kept"
+      ]
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "kept"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "8606e8c8897a1144906d4af14aca487aa22ccc8513b4fe0a51dad16233ae475e"
+  },
+  {
+    "name": "identifiers and additional information are not content",
+    "input": {
+      "transactionId": "T-1",
+      "internalTransactionId": "I-1",
+      "additionalInformation": "extra",
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "525a901738338c5a7d72c8b10f82b9bfbbe5c7c69dabb3cdda1c8bfea96b30cf"
+  },
+  {
+    "name": "lower-case currency",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": " eur "
+      }
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [],
+      "counterparty_name": null
+    },
+    "digest": "525a901738338c5a7d72c8b10f82b9bfbbe5c7c69dabb3cdda1c8bfea96b30cf"
+  },
+  {
+    "name": "nfc text",
+    "input": {
+      "bookingDate": "2026-08-01",
+      "transactionAmount": {
+        "amount": "-1.00",
+        "currency": "EUR"
+      },
+      "creditorName": "Cafe\u0301 Ltd",
+      "remittanceInformationUnstructuredArray": [
+        "Cafe\u0301"
+      ]
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-08-01",
+      "value_date": null,
+      "amount": "1.00",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "Caf\u00e9"
+      ],
+      "counterparty_name": "Caf\u00e9 Ltd"
+    },
+    "digest": "4e54bbda68d17fef103c5028aec90ba45a885841e02829c8a830a52676a2f795"
+  },
+  {
+    "name": "pair: provisional version",
+    "input": {
+      "entryReference": "REF-PAIR",
+      "bookingDate": "2026-08-03",
+      "valueDate": "2026-08-02",
+      "transactionId": "T-1",
+      "transactionAmount": {
+        "amount": "-12.34",
+        "currency": "EUR"
+      },
+      "debtorName": "Owner",
+      "creditorAccount": {
+        "iban": "LU000000000000000001"
+      },
+      "remittanceInformationUnstructuredArray": [
+        "CARD PURCHASE"
+      ]
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": "REF-PAIR",
+      "booking_date": "2026-08-03",
+      "value_date": "2026-08-02",
+      "amount": "12.34",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "CARD PURCHASE"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "e665959174211f52407f29e84977204e7936252165caacba95a6c680021f9ef1"
+  },
+  {
+    "name": "pair: later version with merchant",
+    "input": {
+      "entryReference": "REF-PAIR",
+      "bookingDate": "2026-08-05",
+      "valueDate": "2026-08-02",
+      "transactionId": "T-1",
+      "transactionAmount": {
+        "amount": "-12.34",
+        "currency": "EUR"
+      },
+      "debtorName": "Owner",
+      "creditorAccount": {
+        "iban": "LU000000000000000001"
+      },
+      "creditorName": "Grocery Store",
+      "remittanceInformationUnstructuredArray": [
+        "CARD PURCHASE"
+      ]
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": "REF-PAIR",
+      "booking_date": "2026-08-05",
+      "value_date": "2026-08-02",
+      "amount": "12.34",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "CARD PURCHASE"
+      ],
+      "counterparty_name": "Grocery Store"
+    },
+    "digest": "21b7ff523b91f5617f1af7e27de90efeaff9dfada53ffd7c2dffce390fa48dff"
+  },
+  {
+    "name": "self-named bank: merchant from BGL remittance",
+    "input": {
+      "bookingDate": "2026-09-20",
+      "transactionAmount": {
+        "amount": "-8.40",
+        "currency": "EUR"
+      },
+      "creditorName": "Test Bank",
+      "remittanceInformationUnstructured": "PURCHASE 19/09/26 LIDL 614 BEGGEN"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-09-20",
+      "value_date": null,
+      "amount": "8.40",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "PURCHASE 19/09/26 LIDL 614 BEGGEN"
+      ],
+      "counterparty_name": "LIDL 614 BEGGEN"
+    },
+    "digest": "f6640c25f3d2f756a207ec2b4fdf8d29bfd7f481839672d9efe76d3fd6323188"
+  },
+  {
+    "name": "self-named bank, case and spacing variant, French prefix",
+    "input": {
+      "bookingDate": "2026-09-20",
+      "transactionAmount": {
+        "amount": "-8.40",
+        "currency": "EUR"
+      },
+      "creditorName": "  TEST   bank. ",
+      "remittanceInformationUnstructured": "ACHAT 19.09.2026 Boulangerie  Paul"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-09-20",
+      "value_date": null,
+      "amount": "8.40",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "ACHAT 19.09.2026 Boulangerie  Paul"
+      ],
+      "counterparty_name": "Boulangerie Paul"
+    },
+    "digest": "2363a7e45449a7bd6e455318337a0e0eab4c220193eb0ae3e882168885dddb63"
+  },
+  {
+    "name": "self-named bank, no date: counterparty empty",
+    "input": {
+      "bookingDate": "2026-09-20",
+      "transactionAmount": {
+        "amount": "-8.40",
+        "currency": "EUR"
+      },
+      "creditorName": "Test Bank",
+      "remittanceInformationUnstructured": "CARD PURCHASE LIDL"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-09-20",
+      "value_date": null,
+      "amount": "8.40",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "CARD PURCHASE LIDL"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "e1d7e24432e99ca6057241ff36e819aad8eee259763ae24a19dadced202ab93a"
+  },
+  {
+    "name": "self-named bank, invalid date: counterparty empty",
+    "input": {
+      "bookingDate": "2026-09-20",
+      "transactionAmount": {
+        "amount": "-8.40",
+        "currency": "EUR"
+      },
+      "creditorName": "Test Bank",
+      "remittanceInformationUnstructured": "PURCHASE 45/13/26 LIDL"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-09-20",
+      "value_date": null,
+      "amount": "8.40",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "PURCHASE 45/13/26 LIDL"
+      ],
+      "counterparty_name": null
+    },
+    "digest": "9bf949f1596b639a66e1514147424cd95e689c2c758cc77e93612638d344071f"
+  },
+  {
+    "name": "real counterparty kept despite dated remittance",
+    "input": {
+      "bookingDate": "2026-09-20",
+      "transactionAmount": {
+        "amount": "-8.40",
+        "currency": "EUR"
+      },
+      "creditorName": "Grocery Store",
+      "remittanceInformationUnstructured": "PURCHASE 19/09/26 LIDL 614 BEGGEN"
+    },
+    "expected": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": null,
+      "booking_date": "2026-09-20",
+      "value_date": null,
+      "amount": "8.40",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "PURCHASE 19/09/26 LIDL 614 BEGGEN"
+      ],
+      "counterparty_name": "Grocery Store"
+    },
+    "digest": "75f45a4941acfd7dc5e64ea6bb745b7e0fe9c7a2079b5647faca7dd8012207fc"
+  }
+]

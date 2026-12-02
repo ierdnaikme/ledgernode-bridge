@@ -63,6 +63,12 @@ CREATE TABLE settings (
     updated_at INTEGER NOT NULL CHECK(updated_at >= 0)
 ) STRICT;
 
+-- The defaults the copied bank code reads, as ln-connector seeds them. The base URL stays empty until
+-- the admin sets it.
+INSERT INTO settings(key, value, updated_at) VALUES ('connector_base_url', '', 0);
+INSERT INTO settings(key, value, updated_at) VALUES ('fetch_interval_seconds', '86400', 0);
+INSERT INTO settings(key, value, updated_at) VALUES ('fetch_initial_history_days', '90', 0);
+
 -- Facts about the vault itself. rotation_owed is set when a slot was removed or replaced and the new
 -- root could not be made yet; every open tries again while it is set.
 CREATE TABLE vault_state (
@@ -74,8 +80,16 @@ INSERT INTO vault_state(singleton, rotation_owed) VALUES (1, 0);
 
 -- Private keys that never leave the vault: the bank-data key signs batches and the manifest.
 CREATE TABLE private_keys (
-    name TEXT PRIMARY KEY CHECK(name IN ('bank_data', 'enable_banking')),
+    name TEXT PRIMARY KEY CHECK(name IN ('bank_data')),
     private_key BLOB NOT NULL CHECK(length(private_key) BETWEEN 1 AND 8192),
     public_key BLOB NOT NULL CHECK(length(public_key) BETWEEN 1 AND 8192),
+    created_at INTEGER NOT NULL CHECK(created_at >= 0)
+) STRICT;
+
+-- The Enable Banking application keys, one row per key version, as ln-connector keeps them: a new key is
+-- installed beside the old one, and the old one is removed once the new one works.
+CREATE TABLE enable_banking_keys (
+    fingerprint BLOB PRIMARY KEY CHECK(length(fingerprint) = 32),
+    private_key_pkcs8 BLOB NOT NULL CHECK(length(private_key_pkcs8) BETWEEN 1 AND 65536),
     created_at INTEGER NOT NULL CHECK(created_at >= 0)
 ) STRICT;

@@ -6,12 +6,12 @@
 -- Tables of ln-connector that Bridge leaves out, and why:
 --   ack_idempotency, exports, recipients: several phones and the download window; Bridge has one
 --     pairing and its own outbox (003_outbox.sql)
---   admin, admin_login_failures, admin_login_security, admin_sessions, auth_sessions: the admin
---     account; Bridge signs in with the passphrase and keeps sessions in memory
+--   admin, admin_login_failures, admin_login_security, admin_sessions: the admin account; Bridge
+--     signs in with the passphrase and keeps sessions in memory
 --   bootstrap_tokens, pairing_sessions: staging of a pairing; Bridge pairs from a terminal
 --   connector_identity, connector_signing_keys, device_tokens, unlock_slots, storage_metadata:
 --     sealed-storage activation; Bridge keeps its own (002_vault.sql)
---   enable_banking_keys, settings: re-homed in private_keys and settings (002_vault.sql)
+--   enable_banking_keys, settings: re-homed in 002_vault.sql
 --   schema_migrations: the runner makes its own ledger
 
 CREATE TABLE bank_connections (
@@ -37,6 +37,29 @@ CREATE TABLE bank_connections (
 
 CREATE INDEX bank_connections_active_schedule_idx
 ON bank_connections(disconnected_at, next_fetch_at);
+
+CREATE TABLE auth_sessions (
+    state_sha256 BLOB PRIMARY KEY CHECK(length(state_sha256) = 32),
+    aspsp_name TEXT NOT NULL CHECK(length(aspsp_name) BETWEEN 1 AND 128),
+    aspsp_country TEXT NOT NULL CHECK(length(aspsp_country) = 2),
+    connection_id BLOB REFERENCES bank_connections(id) ON DELETE CASCADE,
+    requested_valid_until INTEGER NOT NULL CHECK(requested_valid_until >= 0),
+    status TEXT NOT NULL CHECK(status IN ('pending', 'completed', 'failed')),
+    created_at INTEGER NOT NULL CHECK(created_at >= 0),
+    expires_at INTEGER NOT NULL CHECK(expires_at > created_at),
+    completed_at INTEGER CHECK(completed_at IS NULL OR completed_at >= created_at), failure_stage TEXT
+    CHECK(failure_stage IS NULL OR failure_stage IN ('request', 'callback', 'expired')), provider TEXT NOT NULL DEFAULT 'enable_banking'
+    CHECK(provider IN ('enable_banking', 'gocardless')), institution_id TEXT
+    CHECK(institution_id IS NULL OR length(institution_id) BETWEEN 1 AND 128), max_historical_days INTEGER
+    CHECK(max_historical_days IS NULL OR max_historical_days BETWEEN 1 AND 730), requisition_id TEXT
+    CHECK(requisition_id IS NULL OR length(requisition_id) BETWEEN 1 AND 256),
+    CHECK(
+        (status = 'pending' AND completed_at IS NULL)
+        OR (status <> 'pending' AND completed_at IS NOT NULL)
+    )
+) STRICT;
+
+CREATE INDEX auth_sessions_expires_at_idx ON auth_sessions(expires_at);
 
 CREATE TABLE bank_accounts (
     source_account_key BLOB PRIMARY KEY CHECK(length(source_account_key) = 16),

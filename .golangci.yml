@@ -13,10 +13,25 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - errorlint
     - gosec
     - misspell
     - noctx
+  settings:
+    depguard:
+      rules:
+        # Test helpers stay out of the binary: spec vectors (the vector generator excepted) and the
+        # throwaway test database.
+        test-helpers:
+          files:
+            - "!$test"
+            - "!**/internal/cmd/vectorgen/**"
+          deny:
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/specvec
+              desc: spec vectors are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/state/statetest
+              desc: production code opens the database through the vault
   exclusions:
     rules:
       # The crash harness works only in the directory its own flags name.
