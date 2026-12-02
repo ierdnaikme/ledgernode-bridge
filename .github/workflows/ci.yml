@@ -48,7 +48,7 @@ jobs:
     needs: tree
     if: needs.tree.outputs.has_go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +59,21 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
+
+      # Bridge links a pinned SQLCipher built from source. The sysroot is cached by the pins and the
+      # build script, so it is rebuilt only when either changes.
+      - name: Restore the SQLCipher sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/sqlcipher
+          key: sqlcipher-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/sqlcipher-pins.env', 'scripts/build-sqlcipher.sh') }}
+
+      - name: Build the SQLCipher sysroot
+        run: scripts/build-sqlcipher.sh
+
+      - name: Export the SQLCipher build environment
+        shell: bash
+        run: scripts/sqlcipher-env.sh | sed 's/^export //; s/'"'"'//g' >> "$GITHUB_ENV"
 
       # Each check runs even if an earlier one failed, so one run reports every problem.
       - name: Check formatting

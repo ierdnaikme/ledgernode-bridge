@@ -67,3 +67,6 @@ go.work.sum
 .idea/
 .vscode/
 *.swp
+
+# The native SQLCipher build (scripts/build-sqlcipher.sh)
+/third_party/

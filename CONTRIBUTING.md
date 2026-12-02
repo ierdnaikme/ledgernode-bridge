@@ -13,6 +13,17 @@ You need the Go version in [go.mod](go.mod) or newer, and
 git config core.hooksPath .githooks
 ```
 
+Bridge links a pinned SQLCipher, built from source into `third_party/` (ignored by Git). Build it
+once, then load its environment in each shell before any Go command:
+
+```bash
+scripts/build-sqlcipher.sh
+eval "$(scripts/sqlcipher-env.sh)"
+```
+
+Without it the build stops on purpose rather than link a plaintext SQLite. Some tests run only on
+Linux; `scripts/test-linux.sh` runs the tests in Docker.
+
 Before you open a pull request, these must pass:
 
 ```bash
