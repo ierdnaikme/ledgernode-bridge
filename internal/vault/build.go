@@ -29,7 +29,8 @@ type BuildOutcome struct {
 // Build makes the pairing's next delivery (spec/outbox.md, sections 1 to 3; storage.md, section 3):
 // the batch files, each sealed to the phone and signed with the bank-data key and written durably;
 // then one transaction that opens the delivery and raises the manifest's version; then the signed
-// manifest, made from the database alone. While builds are paused nothing is built. A pairing with
+// manifest, made from the database alone. While builds are paused, or after a restored copy was
+// found, nothing is built. A pairing with
 // no new rows to send gets no delivery, and
 // its manifest and version stay as they were. When the cut left rows out, the gate is written again
 // so that it says so.
@@ -52,8 +53,9 @@ func (s *Session) Build(ctx context.Context, recipient wire.UUID, bridgeVersion 
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM builds_paused`).Scan(&paused); err != nil {
 		return out, fmt.Errorf("vault: read whether builds are paused: %w", err)
 	}
-	if paused > 0 {
-		// A reject named nothing usable: nothing is built until a version changes.
+	if paused > 0 || s.restoredCopy {
+		// A reject named nothing usable, and nothing is built until a version changes; or the outbox is
+		// newer than this database.
 		return out, nil
 	}
 	d, err := outbox.Begin(ctx, s.db, recipient, now)

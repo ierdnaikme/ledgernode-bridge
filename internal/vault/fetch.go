@@ -52,7 +52,8 @@ type FetchOutcome struct {
 	Pass fetch.PhoneOutcome
 }
 
-// Fetch runs a sync's fetch. It contacts no bank while a rotation is owed, the disk lacks room
+// Fetch runs a sync's fetch. It contacts no bank when this open found a restored copy, while a
+// rotation is owed, the disk lacks room
 // for twice the database plus one batch, builds are paused, or a delivery to the pairing is open.
 // Before each bank contact and each commit of fetched rows it looks for revoke markers; one stops
 // the fetch, and the markers are applied and the root rotated in the same run.
@@ -135,6 +136,9 @@ func (s *Session) fetchBlocked(ctx context.Context, recipient wire.UUID) ([]api.
 		return nil, fmt.Errorf("vault: read what blocks a fetch: %w", err)
 	}
 	var blocked []api.Class
+	if s.restoredCopy {
+		blocked = append(blocked, api.RestoredCopy)
+	}
 	if owed != 0 || s.gate.RotationOwed {
 		blocked = append(blocked, api.RotationOwed)
 	}

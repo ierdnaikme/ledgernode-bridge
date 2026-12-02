@@ -213,7 +213,8 @@ type Session struct {
 	gate    *gate.Gate
 	opener  wire.UUID // the slot the credential opened
 
-	rotateErr error
+	rotateErr    error
+	restoredCopy bool
 }
 
 // Open runs the steps of every open (spec/storage.md, section 5) up to the repaired gate: it removes
@@ -275,8 +276,11 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time
 // RotateError is why the rotation this open owed could not finish, or nil.
 func (s *Session) RotateError() error { return s.rotateErr }
 
-// settle applies the markers to the database, deletes the revoked pairings' outboxes, repairs the
-// gate, and applies the stored statements. Markers go into the database before the gate is written.
+// settle runs steps 4 to 8 of every open (spec/storage.md, section 5): it applies the markers to the
+// database and deletes the revoked pairings' outboxes, repairs the gate, compares the manifest with
+// the database, applies the stored statements, and repairs the outbox. Markers go into the database
+// before the gate is written. When the outbox is newer than the database it stops after the
+// comparison.
 func (s *Session) settle(ctx context.Context, now time.Time) error {
 	revoked, err := s.applyMarkers(ctx, now)
 	if err != nil {
@@ -290,7 +294,17 @@ func (s *Session) settle(ctx context.Context, now time.Time) error {
 	if err := s.repairGate(ctx); err != nil {
 		return err
 	}
-	_, err = s.applyStatements(ctx, now)
+	if err := s.checkRestoredCopy(ctx); err != nil {
+		return err
+	}
+	if s.restoredCopy {
+		// Nothing from the outbox is applied, and the repair would write the manifest again.
+		return nil
+	}
+	if _, err = s.applyStatements(ctx, now); err != nil {
+		return err
+	}
+	_, err = s.repairOutbox(ctx, now)
 	return err
 }
 
