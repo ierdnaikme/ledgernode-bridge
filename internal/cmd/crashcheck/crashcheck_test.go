@@ -43,6 +43,7 @@ func TestKillAndIOErrorAtEveryPoint(t *testing.T) {
 	}{
 		{ModeKill, []string{"marker", "open-close"}},
 		{ModeIOError, []string{"marker"}},
+		{ModePowerCut, []string{"marker"}},
 	} {
 		for _, r := range run(t, c.mode, c.ops...) {
 			if len(r.Points) == 0 {

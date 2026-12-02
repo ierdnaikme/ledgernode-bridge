@@ -144,6 +144,9 @@ func WriteFile(label, path string, data []byte, perm os.FileMode) (returned erro
 		crashed = IsCrash(err)
 		return err
 	}
+	if label == "pointer" && mutant("pointer-no-dirsync") {
+		return nil
+	}
 	return SyncDir(label, dir)
 }
 

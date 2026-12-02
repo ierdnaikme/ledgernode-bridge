@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Stop every vault operation at every fault point it passes, by a real kill, an injected I/O error and
-# a full disk, and check what is left (spec/storage.md, section 8). Runs on Linux in Docker, with a
-# tmpfs limited in size and in inodes for the full-disk runs (a marker is an empty file, which needs
-# an inode but no block). Ends with a control run that must find failures.
+# Stop every vault operation at every fault point it passes, by a real kill, an injected I/O error,
+# a full disk and a modelled power cut, and check what is left (spec/storage.md, section 8). Runs on
+# Linux in Docker, with a tmpfs limited in size and in inodes for the full-disk runs (a marker is an
+# empty file, which needs an inode but no block). Ends with two control runs that must find failures.
 #
 # Usage: scripts/crashcheck.sh
 set -euo pipefail
@@ -18,6 +18,9 @@ exec docker run --rm --user 65532:65532 \
     /tmp/crashcheck -mode kill -work /tmp/kill
     /tmp/crashcheck -mode ioerror -work /tmp/ioerror
     /tmp/crashcheck -mode fulldisk -work /small/fulldisk
+    /tmp/crashcheck -mode powercut -work /tmp/powercut
     LNB_TEST_MUTANT=checksums-before-marks /tmp/crashcheck -mode kill -ops open-close -work /tmp/control -expect-failures >/tmp/control.log
-    echo "control: the broken step was noticed"
+    echo "control: an open that removes the checksum file before its marks was noticed"
+    LNB_TEST_MUTANT=pointer-no-dirsync /tmp/crashcheck -mode powercut -ops change-passphrase -work /tmp/control-power -expect-failures >/tmp/control-power.log
+    echo "control: a pointer written without syncing its directory was noticed"
   '

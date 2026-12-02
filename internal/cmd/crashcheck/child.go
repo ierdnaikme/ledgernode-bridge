@@ -63,6 +63,30 @@ func childStep(args []string) error {
 		if err != nil {
 			return err
 		}
+		if args[3] == ModePowerCut || args[3] == "listpower" {
+			cut := at
+			if args[3] == "listpower" {
+				cut = -1
+			}
+			restore, err := startPowerModel(dir, []string{h.root.Data, h.root.Identity}, cut)
+			if err != nil {
+				return err
+			}
+			err = op.run(ctx, h)
+			restore()
+			if args[3] == ModePowerCut {
+				return fmt.Errorf("the power was never cut: %w", err)
+			}
+			if err != nil {
+				return fmt.Errorf("undisturbed run: %w", err)
+			}
+			b, err := model.eventList()
+			if err != nil {
+				return err
+			}
+			_, err = os.Stdout.Write(b)
+			return err
+		}
 		if at == beforeStart && args[3] == ModeFullDisk {
 			fill(filepath.Join(dir, fillerName))
 		}

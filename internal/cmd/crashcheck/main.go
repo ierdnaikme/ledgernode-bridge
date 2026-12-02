@@ -48,6 +48,7 @@ const (
 	ModeKill     = "kill"
 	ModeIOError  = "ioerror"
 	ModeFullDisk = "fulldisk"
+	ModePowerCut = "powercut"
 )
 
 // Result is one operation's run.
@@ -62,7 +63,7 @@ type Result struct {
 
 func driverMain(self string, args []string, out *os.File) int {
 	flags := flag.NewFlagSet("crashcheck", flag.ContinueOnError)
-	mode := flags.String("mode", ModeKill, "kill, ioerror or fulldisk")
+	mode := flags.String("mode", ModeKill, "kill, ioerror, fulldisk or powercut")
 	opsFlag := flags.String("ops", strings.Join(OpNames(), ","), "operations to run")
 	work := flags.String("work", "", "work directory (default: a new temporary directory)")
 	expectFailures := flags.Bool("expect-failures", false, "succeed only if some check fails (a control run)")
@@ -106,7 +107,7 @@ func driverMain(self string, args []string, out *os.File) int {
 
 // Run stops each operation at each of its points in one mode and checks the result.
 func Run(ctx context.Context, self, mode string, ops []string, work string) ([]Result, error) {
-	if mode != ModeKill && mode != ModeIOError && mode != ModeFullDisk {
+	if mode != ModeKill && mode != ModeIOError && mode != ModeFullDisk && mode != ModePowerCut {
 		return nil, fmt.Errorf("unknown mode %q", mode)
 	}
 	if mode == ModeFullDisk {
@@ -155,7 +156,11 @@ func runOp(ctx context.Context, self, mode, op, dir string) (Result, error) {
 	if err := copyTree(base, listed); err != nil {
 		return r, err
 	}
-	b, err := child(ctx, self, "do", op, listed, "list", "-1")
+	lister := "list"
+	if mode == ModePowerCut {
+		lister = "listpower"
+	}
+	b, err := child(ctx, self, "do", op, listed, lister, "-1")
 	if err != nil {
 		return r, fmt.Errorf("list points: %w", err)
 	}
@@ -187,11 +192,11 @@ func runOp(ctx context.Context, self, mode, op, dir string) (Result, error) {
 			return r, err
 		}
 		_, err := child(ctx, self, "do", op, run, mode, strconv.Itoa(i))
-		if err != nil && mode != ModeKill {
+		if err != nil && (mode == ModeIOError || mode == ModeFullDisk) {
 			r.Refused++
 		}
 		switch mode {
-		case ModeKill:
+		case ModeKill, ModePowerCut:
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) || !killed(exit) {
 				r.Failures = append(r.Failures, fmt.Sprintf("point %d (%s): the child was not killed: %v", i, name, err))
@@ -202,12 +207,22 @@ func runOp(ctx context.Context, self, mode, op, dir string) (Result, error) {
 				return r, err
 			}
 		}
-		if _, err := child(ctx, self, "verify", op, run); err != nil {
+		if mode == ModePowerCut {
+			images, err := os.ReadDir(filepath.Join(run, imagesDir))
+			if err != nil || len(images) == 0 {
+				r.Failures = append(r.Failures, fmt.Sprintf("point %d (%s): no disk image: %v", i, name, err))
+			}
+			for _, img := range images {
+				if _, err := child(ctx, self, "verify", op, filepath.Join(run, imagesDir, img.Name())); err != nil {
+					r.Failures = append(r.Failures, fmt.Sprintf("power cut at point %d (%s), image %s: %v", i, name, img.Name(), err))
+				}
+			}
+		} else if _, err := child(ctx, self, "verify", op, run); err != nil {
 			r.Failures = append(r.Failures, fmt.Sprintf("%s at point %d (%s): %v", mode, i, name, err))
 		}
 		_ = os.RemoveAll(run)
 	}
-	if mode != ModeKill && r.Refused == 0 {
+	if (mode == ModeIOError || mode == ModeFullDisk) && r.Refused == 0 {
 		r.Failures = append(r.Failures, "no run of the operation saw the fault: the harness proves nothing")
 	}
 	return r, nil
