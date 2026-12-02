@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -168,6 +169,31 @@ func scanRow(rows *sql.Rows) (Row, bool, error) {
 	}
 	row.Transaction = envelope.ExportTransaction{Content: content, Digest: digest, SupersedesDigest: supersedes.String}
 	return row, true, nil
+}
+
+// StoredDigests returns the stored digests of the rows the phone knows by the digest given: the
+// digest of the content it received, which differs from the stored one when the text was made
+// phone-safe at export. It reads every row, so it is for rejects, which are rare.
+func StoredDigests(ctx context.Context, q Querier, exported string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+rowColumns+` FROM transactions t WHERE t.change_revision > 0`)
+	if err != nil {
+		return nil, fmt.Errorf("export: select rows: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		row, ok, err := scanRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		if ok && row.Transaction.Digest == exported && !slices.Contains(out, row.Stored) {
+			out = append(out, row.Stored)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("export: read rows: %w", err)
+	}
+	return out, nil
 }
 
 // IncludeBalances reports whether the admin turned balances on; it decides the payload version.

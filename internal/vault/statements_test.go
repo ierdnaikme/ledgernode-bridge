@@ -66,12 +66,17 @@ type deliveryHarness struct {
 
 func newDeliveryHarness(t *testing.T) *deliveryHarness {
 	t.Helper()
-	h := newBuildHarness(t, fakebank.History25k)
+	return newDeliveryHarnessFor(t, fakebank.History25k, 3)
+}
+
+func newDeliveryHarnessFor(t *testing.T, scenario fakebank.Scenario, wantBatches int) *deliveryHarness {
+	t.Helper()
+	h := newBuildHarness(t, scenario)
 	phone := newPhoneKey(t)
 	exec(t, h.s, `UPDATE pairing SET signing_key = x'`+hex.EncodeToString(phone.public(t))+`'`)
 	h.fetch(t)
 	out := h.build(t)
-	if out.Cut.Batches != 3 {
+	if out.Cut.Batches != wantBatches {
 		t.Fatalf("%+v", out)
 	}
 	batches, err := outbox.Batches(context.Background(), h.s.DB(), out.Delivery)

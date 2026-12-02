@@ -34,13 +34,17 @@ type StatementsOutcome struct {
 	Applied, Settled int
 	// Unusable counts stored files that did not verify, or were for another delivery or batch.
 	Unusable int
-	// Waiting counts acknowledgements kept because a batch before them is not acknowledged.
+	// Waiting counts statements kept because a batch before them is not acknowledged.
 	Waiting int
+	// Rejected reports that a reject was applied; Reject is what it did.
+	Rejected bool
+	Reject   RejectOutcome
 }
 
-// applyStatements applies the pairing's stored acknowledgements (spec/outbox.md, section 8;
-// storage.md, section 5, step 7). Each is checked again with the phone's signing key in the
-// database. All are applied in one transaction, and then, in this order: the commit, the manifest
+// applyStatements applies the pairing's stored acknowledgements and reject (spec/outbox.md, sections 7
+// and 8; storage.md, section 5, step 7). Each is checked again with the phone's signing key in the
+// database. The acknowledgements are applied in batch order and then a reject of the next batch, all
+// in one transaction, and then, in this order: the commit, the manifest
 // written from the database, the stored statements deleted, the batch files no longer listed
 // deleted. Applying a statement twice changes nothing, so a crash between any two steps is repaired
 // by the next open doing them again.
@@ -77,14 +81,12 @@ func (s *Session) applyStatements(ctx context.Context, now time.Time) (Statement
 		byExport[b.ExportID] = b
 	}
 
-	// Decide each acknowledgement: apply it, it is settled, or it cannot count.
+	// Decide each statement: apply it, it is settled, or it cannot count.
 	var apply []int
+	rejects := map[int]storedFile{}
 	drop := map[string]bool{}
 	for _, f := range files {
-		if f.reject {
-			continue // rejects are applied by their own step
-		}
-		path := s.root.StatementPath(recipient, f.exportID, false)
+		path := s.root.StatementPath(recipient, f.exportID, f.reject)
 		b, listed := byExport[f.exportID]
 		switch {
 		case f.statement == nil:
@@ -98,43 +100,24 @@ func (s *Session) applyStatements(ctx context.Context, now time.Time) (Statement
 			out.Unusable++
 			drop[path] = true
 		case !b.AckedAt.IsZero():
+			// Acknowledged already: an acknowledgement applied before, or a reject that came too late.
 			out.Settled++
 			drop[path] = true
+		case f.reject:
+			rejects[b.Number] = f
 		default:
 			apply = append(apply, b.Number)
 		}
 	}
 	slices.Sort(apply)
-	applied := 0
-	if len(apply) > 0 {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
+	if len(apply) > 0 || len(rejects) > 0 {
+		if err := s.applyInOrder(ctx, d, batches, apply, rejects, recipient, drop, &out, now); err != nil {
 			return out, err
 		}
-		defer func() { _ = tx.Rollback() }()
-		for _, n := range apply {
-			err := outbox.Acknowledge(ctx, tx, d.ID, n, now)
-			if errors.Is(err, outbox.ErrTransition) {
-				// A batch before it has no acknowledgement: keep it for when that one comes.
-				break
-			}
-			if err != nil {
-				return out, fmt.Errorf("vault: apply an acknowledgement: %w", err)
-			}
-			applied++
-			drop[s.root.StatementPath(recipient, batches[n-1].ExportID, false)] = true
-		}
-		out.Applied, out.Waiting = applied, len(apply)-applied
-		if applied > 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE pairing_outbox SET manifest_version = manifest_version + 1
-                WHERE recipient_id = ?`, recipient.Bytes()); err != nil {
-				return out, fmt.Errorf("vault: raise the manifest version: %w", err)
-			}
-		}
-		if err := durable.Point("statements.commit"); err != nil {
-			return out, err
-		}
-		if err := tx.Commit(); err != nil {
+	}
+	if out.Rejected {
+		// The gate says whether rows are left out or builds are paused.
+		if err := s.repairGate(ctx); err != nil {
 			return out, err
 		}
 	}
@@ -159,6 +142,58 @@ func (s *Session) applyStatements(ctx context.Context, now time.Time) (Statement
 		}
 	}
 	return out, s.removeUnlistedBatches(ctx, recipient)
+}
+
+// applyInOrder applies, in one transaction, the acknowledgements in batch order up to the first batch
+// that has none, and then that batch's reject, if one is stored. What it applies is marked to drop.
+func (s *Session) applyInOrder(ctx context.Context, d outbox.Delivery, batches []outbox.Batch, apply []int,
+	rejects map[int]storedFile, recipient wire.UUID, drop map[string]bool, out *StatementsOutcome, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	applied := 0
+	for _, n := range apply {
+		err := outbox.Acknowledge(ctx, tx, d.ID, n, now)
+		if errors.Is(err, outbox.ErrTransition) {
+			// A batch before it has no acknowledgement: keep it for when that one comes.
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("vault: apply an acknowledgement: %w", err)
+		}
+		applied++
+		drop[s.root.StatementPath(recipient, batches[n-1].ExportID, false)] = true
+	}
+	out.Applied, out.Waiting = applied, len(apply)-applied+len(rejects)
+	// The first batch not acknowledged now; only its reject counts, as front stores none after it.
+	next := 0
+	for _, b := range batches {
+		if b.AckedAt.IsZero() && !slices.Contains(apply[:applied], b.Number) {
+			next = b.Number
+			break
+		}
+	}
+	if f, ok := rejects[next]; ok {
+		r, err := applyReject(ctx, tx, d, f.statement, now)
+		if err != nil {
+			return err
+		}
+		out.Rejected, out.Reject = true, r
+		out.Waiting--
+		drop[s.root.StatementPath(recipient, f.exportID, true)] = true
+	}
+	if applied > 0 || out.Rejected {
+		if _, err := tx.ExecContext(ctx, `UPDATE pairing_outbox SET manifest_version = manifest_version + 1
+            WHERE recipient_id = ?`, recipient.Bytes()); err != nil {
+			return fmt.Errorf("vault: raise the manifest version: %w", err)
+		}
+	}
+	if err := durable.Point("statements.commit"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // readStored reads and checks every stored statement in the pairing's outbox directory.
