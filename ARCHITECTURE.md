@@ -1,0 +1,84 @@
+# Architecture
+
+This is a map of the code for people who change it. The protocol itself is in [`spec/`](spec/README.md).
+**Where this file or the code disagrees with `spec/`, the spec wins**: it fixes every byte, route, limit,
+error code, file and order of checks. This file fixes only how the code is arranged.
+
+## Two processes
+
+Bridge is one binary, `lnbridge`, started without a shell.
+
+- **Front** (`lnbridge serve`) is the container's entrypoint and never stops. It serves the phone API,
+  stores job records, acknowledgements and rejects, and serves batches from the outbox. It holds no vault
+  key, passphrase, bank key or transaction. It reads only the gate, the pointer, the manifest and the
+  revoke markers.
+- **The vault process** (`lnbridge vault`) is started by front on demand, one at a time, through a
+  socketpair. Its program file has mode 0111 and it makes itself undumpable before it touches a secret, so
+  front, which runs as the same user, cannot read its memory. Only it opens the vault, reads a passphrase or
+  talks to a bank. It exits as soon as its work ends.
+
+Front hands admin-page connections (ports 8788 and 8789) and terminal-command connections to the vault
+process unread, as file descriptors. `status`, `revoke-phone` and `backup` need no key and run in the
+terminal command's own process.
+
+Every other subcommand of `lnbridge` is a terminal command that talks to the running container through a
+control socket.
+
+## Two volumes
+
+| Mount | Holds |
+|---|---|
+| `/data` | the vault (generations, pointer, gate, SQLCipher database), the outbox, job records |
+| `/identity` | the bridge key, the revoke markers, the open mark; never in a backup |
+
+`spec/storage.md` gives every path and the order in which each file is written.
+
+The gate is stored as canonical JSON (`spec/conventions.md`, section 3) with a `format` member. The spec
+fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
+
+## Packages
+
+| Package | Holds | Spec |
+|---|---|---|
+| `cmd/lnbridge` | entrypoint: `serve`, `vault`, the terminal commands | operations.md 3, 4 |
+| `internal/wire` | canonical values and JSON, framing, signed documents, the phone's signature | conventions.md |
+| `internal/proto/pair` | QR, confirmation MAC, request, answer, enrollment | pairing.md |
+| `internal/proto/unlock` | slots, Argon2id, wrapper, storage key, recovery code, passphrases, challenge, sealed request | unlock.md |
+| `internal/proto/outbox` | manifest, acknowledgement and reject bodies, front's statement table | outbox.md |
+| `internal/proto/api` | job vocabulary, status and error bodies | api.md 3, 5 |
+| `internal/envelope` | the `.lnx` file | envelope.md |
+| `internal/sqlcipher` | SQLCipher binding and the settings every open sets | storage.md 1 |
+| `internal/durable` | write, fsync, rename, directory sync; room on disk; fault points for tests | storage.md 1 |
+| `internal/vaultfs` | volumes, pointer, generations, open mark, checksum file | storage.md 1, 6 |
+| `internal/gate` | the gate's file format, front's reader, the vault's writer | storage.md 2 |
+| `internal/markers` | revoke markers and `revoke-phone` | storage.md 4 |
+| `internal/state` | schema and migrations | storage.md, outbox.md |
+| `internal/vault` | setup, the open sequence, rotation, slot changes, accept-copy, rollback | storage.md 3, 5, 7 |
+| `internal/banking`, `fetch`, `export`, `eb`, `gocardless` | bank libraries | |
+| `internal/fakebank` | a fake transaction source for tests (build tag `fakebank`) | |
+| `internal/outbox` | deliveries: cut, context rows, files, manifest, statements, rejects, repair | outbox.md |
+| `internal/link` | front and vault process messages, file-descriptor passing | |
+| `internal/vaultproc` | the vault process: states, challenges, sync jobs, admin sessions, commands | operations.md 3 |
+| `internal/front` | the always-on HTTP server, job records, handover of connections | api.md |
+| `internal/limits` | per-client and per-token limits | api.md 6 |
+| `internal/control` | control socket protocol and terminal client | operations.md 4 |
+| `internal/adminweb` | sign-in page, sessions, cookies, CSRF, page shell | api.md 1 |
+| `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
+| `internal/cmd/fakephone` | a Go fake phone for end-to-end tests | |
+| `internal/cmd/crashcheck` | kill, I/O-error, full-disk and power-cut harness | storage.md 8 |
+| `internal/specvec`, `internal/cmd/vectorgen` | the reference code that generates `spec/vectors/` | |
+
+## Two implementations of the protocol
+
+`internal/specvec` is the reference code that writes the test vectors. The program never imports it: the
+production packages under `internal/proto` and `internal/wire` are written separately and must pass the
+same vector files. Test tools, such as the fake phone, may use it. Two implementations that agree on the
+same files is what the vectors are for.
+
+A change to the spec changes `internal/specvec`, then `go run ./internal/cmd/vectorgen` rewrites the
+vector files, and both go in the same commit.
+
+## Test-only code
+
+The fake bank and every switch that exists only for tests compile only with the build tag `fakebank`. The
+release image is built without it, and a test checks that the release binary contains none of it.
