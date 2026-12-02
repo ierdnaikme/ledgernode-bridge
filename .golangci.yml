@@ -2,6 +2,10 @@ version: "2"
 
 run:
   timeout: 5m
+  # Lint the test-only build, which holds every file of the release build but one-line stubs.
+  build-tags:
+    - libsqlite3
+    - fakebank
   tests: true
   modules-download-mode: readonly
 
@@ -13,6 +17,13 @@ linters:
     - gosec
     - misspell
     - noctx
+  exclusions:
+    rules:
+      # The crash harness works only in the directory its own flags name.
+      - path: internal/cmd/crashcheck/
+        linters:
+          - gosec
+        text: "G703"
 
 formatters:
   enable:

@@ -98,6 +98,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: go test -race ./...
 
+      # The fake bank and the test-only switches exist only with the fakebank tag (never in a release
+      # build), so the tagged build is vetted and tested on its own.
+      - name: Vet and test the test-only build
+        if: ${{ !cancelled() }}
+        run: |
+          go vet -tags libsqlite3,fakebank ./...
+          go test -race -tags libsqlite3,fakebank ./...
+
       - name: Lint
         if: ${{ !cancelled() }}
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0

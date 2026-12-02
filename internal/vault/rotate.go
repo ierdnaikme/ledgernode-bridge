@@ -36,9 +36,13 @@ var freeBytes = durable.FreeBytes
 // since a challenge names the epoch that is about to end. The vault process sets it.
 var BeforeRotate = func() {}
 
-// Change is what a rotation changes besides the root: nothing (an owed rotation), or a new passphrase.
+// Change is what a rotation changes besides the root: nothing (an owed rotation), a new passphrase,
+// a new or replaced recovery slot, or no recovery slot. A new recovery code is shown by the caller
+// before the rotation, since it exists only once the pointer flips.
 type Change struct {
-	Passphrase []byte
+	Passphrase     []byte
+	RecoveryKey    []byte // 32 bytes: make or replace the recovery slot
+	RemoveRecovery bool
 }
 
 // Rotate makes a new random root and a new epoch (spec/storage.md, section 3). When it can't finish,
@@ -93,6 +97,9 @@ func (s *Session) rotate(ctx context.Context, change Change, now time.Time) erro
 			return err
 		}
 	}
+	if change.RecoveryKey != nil && (change.RemoveRecovery || len(change.RecoveryKey) != unlock.RootSize || wire.IsZero(change.RecoveryKey)) {
+		return unlock.ErrSlotInput
+	}
 	if err := s.checkRoom(); err != nil {
 		return err
 	}
@@ -109,13 +116,30 @@ func (s *Session) rotate(ctx context.Context, change Change, now time.Time) erro
 		}
 	}()
 
-	// A new passphrase slot, made before anything is written.
-	var pass *newSlot
+	// New slots, made before anything is written.
+	var added []*newSlot
 	if change.Passphrase != nil {
-		var err error
-		if pass, err = makePassphraseSlot(connectorID, change.Passphrase); err != nil {
+		pass, err := makePassphraseSlot(connectorID, change.Passphrase)
+		if err != nil {
 			return err
 		}
+		added = append(added, pass)
+	}
+	if change.RecoveryKey != nil {
+		id := wire.NewUUID()
+		slot, err := unlock.DeriveSlot(change.RecoveryKey, connectorID, unlock.KindRecovery, id)
+		if err != nil {
+			return err
+		}
+		slot.Wipe()
+		added = append(added, &newSlot{kind: unlock.KindRecovery, id: id, public: slot.Public})
+	}
+	drop := map[unlock.Kind]bool{}
+	for _, a := range added {
+		drop[a.kind] = true
+	}
+	if change.RemoveRecovery {
+		drop[unlock.KindRecovery] = true
 	}
 
 	gen := vaultfs.NewGeneration()
@@ -126,7 +150,7 @@ func (s *Session) rotate(ctx context.Context, change Change, now time.Time) erro
 		return err
 	}
 	key := unlock.StorageKey(newRoot, connectorID, epoch)
-	if err := s.exportInto(ctx, gen, key, epoch, newRoot, pass, now); err != nil {
+	if err := s.exportInto(ctx, gen, key, epoch, newRoot, drop, added, now); err != nil {
 		wire.Wipe(key[:])
 		return err
 	}
@@ -192,9 +216,10 @@ func (s *Session) checkRoom() error {
 }
 
 type newSlot struct {
+	kind   unlock.Kind
 	id     wire.UUID
 	public []byte
-	argon  unlock.Argon2
+	argon  unlock.Argon2 // passphrase slots only
 }
 
 func makePassphraseSlot(connectorID wire.UUID, passphrase []byte) (*newSlot, error) {
@@ -214,14 +239,14 @@ func makePassphraseSlot(connectorID wire.UUID, passphrase []byte) (*newSlot, err
 		return nil, err
 	}
 	slot.Wipe()
-	return &newSlot{id: id, public: slot.Public, argon: argon}, nil
+	return &newSlot{kind: unlock.KindPassphrase, id: id, public: slot.Public, argon: argon}, nil
 }
 
 // exportInto copies the database into the new generation under the new key, then, inside the copy,
-// raises the epoch, clears the owed rotation, puts in the new passphrase slot and wraps the new root
-// for every slot.
+// raises the epoch, clears the owed rotation, drops the slots of the kinds in drop, puts in the added
+// slots and wraps the new root for every slot.
 func (s *Session) exportInto(ctx context.Context, gen vaultfs.Generation, key [32]byte, epoch uint64,
-	newRoot []byte, pass *newSlot, now time.Time) (returned error) {
+	newRoot []byte, drop map[unlock.Kind]bool, added []*newSlot, now time.Time) (returned error) {
 	const schema = "rotated"
 	if err := s.db.AttachEncrypted(ctx, schema, s.root.DatabasePath(gen), key); err != nil {
 		return err
@@ -245,16 +270,21 @@ func (s *Session) exportInto(ctx context.Context, gen vaultfs.Generation, key [3
 	if _, err := tx.ExecContext(ctx, `UPDATE rotated.vault_state SET rotation_owed = 0`); err != nil {
 		return err
 	}
-	if pass != nil {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM rotated.slots WHERE kind = 'passphrase'`); err != nil {
+	for kind := range drop {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM rotated.slots WHERE kind = ?`, string(kind)); err != nil {
 			return err
 		}
-		a := pass.argon
+	}
+	for _, a := range added {
 		// The wrapper is written below with the others.
+		var memory, passes, threads, salt any
+		if a.kind == unlock.KindPassphrase {
+			memory, passes, threads, salt = a.argon.MemoryKiB, a.argon.Passes, a.argon.Parallelism, a.argon.Salt
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO rotated.slots(slot_id, kind, public_key, wrapper_enc,
             wrapper_ct, argon2_memory_kib, argon2_passes, argon2_parallelism, argon2_salt, created_at)
-            VALUES (?, 'passphrase', ?, zeroblob(65), zeroblob(48), ?, ?, ?, ?, ?)`,
-			pass.id.Bytes(), pass.public, a.MemoryKiB, a.Passes, a.Parallelism, a.Salt, now.Unix()); err != nil {
+            VALUES (?, ?, ?, zeroblob(65), zeroblob(48), ?, ?, ?, ?, ?)`,
+			a.id.Bytes(), string(a.kind), a.public, memory, passes, threads, salt, now.Unix()); err != nil {
 			return err
 		}
 	}

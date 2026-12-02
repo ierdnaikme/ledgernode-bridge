@@ -10,6 +10,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/gate"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/sqlcipher"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 )
@@ -231,4 +232,76 @@ func mustGate(t *testing.T, root vaultfs.Root) *gate.Gate {
 		t.Fatal(err)
 	}
 	return g
+}
+
+func recoveryCred(key []byte) Credential {
+	return Credential{Kind: unlock.KindRecovery, Secret: []byte(unlock.RecoveryText(key))}
+}
+
+func TestRecoverySlotMadeReplacedRemoved(t *testing.T) {
+	ctx := context.Background()
+	root := setup(t)
+	first, second := random(t, 32), random(t, 32)
+
+	s, err := open(t, root, testPassphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rotate(ctx, Change{RecoveryKey: first}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	firstGate := *s.gate
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// The code opens, and resets the passphrase.
+	s, err = Open(ctx, root, recoveryCred(first), testNow)
+	if err != nil {
+		t.Fatalf("recovery code: %v", err)
+	}
+	reset := []byte("reset with the recovery code")
+	if err := s.Rotate(ctx, Change{Passphrase: reset}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := open(t, root, testPassphrase); !errors.Is(err, ErrWrongCredential) {
+		t.Fatalf("old passphrase after the reset: %v", err)
+	}
+	s, err = open(t, root, reset)
+	if err != nil {
+		t.Fatalf("reset passphrase: %v", err)
+	}
+
+	if err := s.Rotate(ctx, Change{RecoveryKey: second}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	current := root.DatabasePath(s.Generation())
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(ctx, root, recoveryCred(first), testNow); !errors.Is(err, ErrWrongCredential) {
+		t.Fatalf("replaced code: %v", err)
+	}
+	// The replaced code with the gate it was listed in opens nothing current.
+	if err := openWithGate(t, &firstGate, recoveryCred(first), current); !errors.Is(err, sqlcipher.ErrNotEncrypted) {
+		t.Fatalf("replaced code with its old gate: %v", err)
+	}
+	s, err = Open(ctx, root, recoveryCred(second), testNow)
+	if err != nil {
+		t.Fatalf("control: new code: %v", err)
+	}
+	if err := s.Rotate(ctx, Change{RemoveRecovery: true}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(ctx, root, recoveryCred(second), testNow); !errors.Is(err, ErrWrongCredential) {
+		t.Fatalf("removed code: %v", err)
+	}
+	if g := mustGate(t, root); g.SlotOf(unlock.KindRecovery) != nil || len(g.Slots) != 1 {
+		t.Fatalf("gate lists %d slots", len(g.Slots))
+	}
 }

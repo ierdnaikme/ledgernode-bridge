@@ -34,6 +34,18 @@ golangci-lint run ./...
 scripts/check-public-tree.sh
 ```
 
+The fake bank and every test-only switch exist only with the build tag `fakebank`, so CI also vets and
+tests that build:
+
+```bash
+go vet -tags libsqlite3,fakebank ./...
+go test -race -tags libsqlite3,fakebank ./...
+```
+
+`scripts/crashcheck.sh` stops every vault operation at every fault point with a kill, an I/O error and
+a full disk, in Docker on Linux. CI runs it nightly; run it yourself after changing how the vault
+writes files.
+
 ## What must never be committed
 
 - Keys, tokens, passphrases, `.env` files, databases, backups or `.lnx` files.

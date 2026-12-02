@@ -77,6 +77,11 @@ func checkTorn(root vaultfs.Root, gen vaultfs.Generation, connectorID wire.UUID)
 // writeMarks keeps a mark a crash left in both places; otherwise it writes a new random mark to
 // /identity first and to /data second, and only then removes the generation's checksum file.
 func writeMarks(root vaultfs.Root, gen vaultfs.Generation, connectorID wire.UUID) error {
+	if mutant("checksums-before-marks") {
+		if err := durable.Remove("checksums", root.ChecksumsPath(gen)); err != nil {
+			return err
+		}
+	}
 	crashed, err := crashedHere(root, connectorID)
 	if err != nil {
 		return err
