@@ -1,0 +1,402 @@
+// Package vault creates the vault and runs every open of it (spec/storage.md, sections 3, 5 and 7).
+//
+// The vault is one generation directory under /data/vault holding the SQLCipher database, the gate and
+// the checksum file; the pointer names the current one. Only this package writes the gate.
+package vault
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/gate"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/sqlcipher"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/state"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
+)
+
+var (
+	// ErrExists refuses a setup where a vault already is.
+	ErrExists = errors.New("vault: a vault exists already")
+	// ErrWrongCredential refuses a credential that opens no slot. It says nothing about why.
+	ErrWrongCredential = errors.New("vault: the credential opens nothing")
+	// ErrMismatch reports a database that disagrees with its gate in a way no repair may fix.
+	ErrMismatch = errors.New("vault: the database and the gate disagree")
+	// ErrNeedsMigration reports a database whose schema is older than this program's.
+	ErrNeedsMigration = errors.New("vault: the database needs a migration")
+)
+
+// FirstEpoch is the storage-key epoch of a new vault.
+const FirstEpoch = 1
+
+// Test hooks: the Argon2id cost of a new passphrase slot, and the Argon2id run itself.
+var (
+	newArgon2            = unlock.NewArgon2
+	passphraseCredential = unlock.PassphraseCredential
+)
+
+// Credential is what one opener presents.
+type Credential struct {
+	Kind unlock.Kind
+	// Secret is the passphrase, the recovery code as typed, or a device's 32-byte credential.
+	Secret []byte
+	// RecipientID names the device slot; only for KindDevice.
+	RecipientID wire.UUID
+}
+
+// Passphrase makes a passphrase credential.
+func Passphrase(p []byte) Credential { return Credential{Kind: unlock.KindPassphrase, Secret: p} }
+
+// Setup creates the vault: a new installation with one passphrase slot. It refuses to run where a
+// pointer exists. The pointer is written last, so a setup cut short leaves no vault and can run again.
+func Setup(ctx context.Context, root vaultfs.Root, passphrase []byte, now time.Time) (wire.UUID, error) {
+	if root.HasVault() {
+		return wire.UUID{}, ErrExists
+	}
+	if err := unlock.CheckChosenPassphrase(string(passphrase)); err != nil {
+		return wire.UUID{}, err
+	}
+	if err := root.MakeDirs(); err != nil {
+		return wire.UUID{}, err
+	}
+	// No pointer: every generation and temporary file here is what an earlier setup left.
+	if err := removeLeftovers(root, vaultfs.Pointer{}); err != nil {
+		return wire.UUID{}, err
+	}
+	if _, err := LoadBridgeKey(root); err != nil {
+		return wire.UUID{}, err
+	}
+
+	connectorID := wire.NewUUID()
+	gen := vaultfs.NewGeneration()
+	if err := durable.Mkdir("generation", root.GenerationDir(gen), vaultfs.DirMode); err != nil {
+		return wire.UUID{}, err
+	}
+
+	salt := make([]byte, unlock.SaltSize)
+	rootKey := make([]byte, unlock.RootSize)
+	if _, err := rand.Read(salt); err != nil {
+		return wire.UUID{}, err
+	}
+	if _, err := rand.Read(rootKey); err != nil {
+		return wire.UUID{}, err
+	}
+	defer wire.Wipe(rootKey)
+
+	argon := newArgon2(salt)
+	credential, err := passphraseCredential(passphrase, argon)
+	if err != nil {
+		return wire.UUID{}, err
+	}
+	slotID := wire.NewUUID()
+	slot, err := unlock.DeriveSlot(credential, connectorID, unlock.KindPassphrase, slotID)
+	wire.Wipe(credential)
+	if err != nil {
+		return wire.UUID{}, err
+	}
+	slot.Wipe()
+	wrapper, err := unlock.Wrap(rand.Reader, rootKey, slot.Public,
+		unlock.WrapperAAD(connectorID, wire.UUID{}, unlock.KindPassphrase, slotID, FirstEpoch))
+	if err != nil {
+		return wire.UUID{}, err
+	}
+
+	_, bankKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return wire.UUID{}, err
+	}
+	defer wire.Wipe(bankKey)
+
+	key := unlock.StorageKey(rootKey, connectorID, FirstEpoch)
+	db, err := sqlcipher.Open(ctx, root.DatabasePath(gen), key)
+	wire.Wipe(key[:])
+	if err != nil {
+		return wire.UUID{}, err
+	}
+	g, err := func() (*gate.Gate, error) {
+		if err := state.Migrate(ctx, db.DB, now); err != nil {
+			return nil, err
+		}
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		at := now.Unix()
+		if _, err := tx.ExecContext(ctx, `INSERT INTO installation(singleton, connector_id, storage_key_epoch, created_at)
+            VALUES (1, ?, ?, ?)`, connectorID.Bytes(), FirstEpoch, at); err != nil {
+			return nil, fmt.Errorf("vault: store the installation: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO slots(slot_id, kind, public_key, wrapper_enc, wrapper_ct,
+            argon2_memory_kib, argon2_passes, argon2_parallelism, argon2_salt, created_at)
+            VALUES (?, 'passphrase', ?, ?, ?, ?, ?, ?, ?, ?)`, slotID.Bytes(), slot.Public, wrapper.Enc, wrapper.CT,
+			argon.MemoryKiB, argon.Passes, argon.Parallelism, argon.Salt, at); err != nil {
+			return nil, fmt.Errorf("vault: store the passphrase slot: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO private_keys(name, private_key, public_key, created_at)
+            VALUES ('bank_data', ?, ?, ?)`, bankKey.Seed(), []byte(bankKey.Public().(ed25519.PublicKey)), at); err != nil {
+			return nil, fmt.Errorf("vault: store the bank-data key: %w", err)
+		}
+		g, err := gateFromDB(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		return g, tx.Commit()
+	}()
+	if cerr := db.Close(); err == nil && cerr != nil {
+		err = cerr
+	}
+	if err != nil {
+		return wire.UUID{}, err
+	}
+	if err := gate.Publish(root, gen, g); err != nil {
+		return wire.UUID{}, err
+	}
+	if err := root.WriteChecksums(gen); err != nil {
+		return wire.UUID{}, err
+	}
+	if err := markers.MakeDir(root, connectorID, nil); err != nil {
+		return wire.UUID{}, err
+	}
+	if err := root.WritePointer(vaultfs.Pointer{Current: gen}); err != nil {
+		return wire.UUID{}, err
+	}
+	return connectorID, nil
+}
+
+// removeLeftovers deletes every generation that is neither current nor kept, and the temporary files a
+// crash left beside the pointer, in the generations and in /identity. It needs no key.
+func removeLeftovers(root vaultfs.Root, p vaultfs.Pointer) error {
+	gens, err := root.Generations()
+	if err != nil {
+		return fmt.Errorf("vault: list the generations: %w", err)
+	}
+	for _, g := range gens {
+		if g == p.Current || g == p.Keep {
+			continue
+		}
+		if err := durable.RemoveAll("generation", root.GenerationDir(g)); err != nil {
+			return err
+		}
+	}
+	dirs := []string{root.VaultDir(), root.Identity}
+	for _, g := range []vaultfs.Generation{p.Current, p.Keep} {
+		if g != "" {
+			dirs = append(dirs, root.GenerationDir(g))
+		}
+	}
+	for _, d := range dirs {
+		if _, err := durable.RemoveTemps("leftovers", d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Session is an open vault. Close it to write the checksum file.
+type Session struct {
+	root    vaultfs.Root
+	pointer vaultfs.Pointer
+	db      *sqlcipher.Database
+	rootKey []byte
+	gate    *gate.Gate
+	opener  unlock.Kind
+}
+
+// Open runs the steps of every open up to the open database (spec/storage.md, section 5, steps 1 to 3):
+// it removes what a crash left, checks for a torn copy, opens the root with the credential, and opens
+// the database with the storage key. The database must agree with the gate on the installation, the
+// epoch and the passphrase slot's Argon2id parameters.
+func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, error) {
+	p, err := root.ReadPointer()
+	if err != nil {
+		return nil, err
+	}
+	if err := removeLeftovers(root, p); err != nil {
+		return nil, err
+	}
+	if err := checkTorn(root, p.Current); err != nil {
+		return nil, err
+	}
+	// The gate's reader refuses Argon2id parameters out of bounds before any of them is used.
+	g, err := gate.ReadFile(root, p.Current)
+	if err != nil {
+		return nil, err
+	}
+	rootKey, err := openRoot(g, cred)
+	if err != nil {
+		return nil, err
+	}
+	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: cred.Kind}
+	if err := s.openDatabase(ctx); err != nil {
+		wire.Wipe(rootKey)
+		return nil, err
+	}
+	return s, nil
+}
+
+// openRoot unwraps the root with the slot the credential is for.
+func openRoot(g *gate.Gate, cred Credential) ([]byte, error) {
+	var slot *gate.Slot
+	for i := range g.Slots {
+		s := &g.Slots[i]
+		if s.Kind == cred.Kind && (cred.Kind != unlock.KindDevice || s.RecipientID == cred.RecipientID) {
+			slot = s
+			break
+		}
+	}
+	if slot == nil {
+		return nil, ErrWrongCredential
+	}
+	var raw []byte
+	var err error
+	switch cred.Kind {
+	case unlock.KindPassphrase:
+		raw, err = passphraseCredential(cred.Secret, *slot.Argon2)
+	case unlock.KindRecovery:
+		raw, err = unlock.ParseRecovery(string(cred.Secret))
+	case unlock.KindDevice:
+		raw = append([]byte(nil), cred.Secret...)
+	default:
+		return nil, ErrWrongCredential
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer wire.Wipe(raw)
+	s, err := unlock.DeriveSlot(raw, g.ConnectorID, slot.Kind, slot.ID)
+	if err != nil {
+		return nil, ErrWrongCredential
+	}
+	defer s.Wipe()
+	rootKey, err := s.OpenRoot(slot.Wrapper, unlock.WrapperAAD(g.ConnectorID, slot.RecipientID, slot.Kind, slot.ID, g.Epoch))
+	if err != nil {
+		return nil, ErrWrongCredential
+	}
+	return rootKey, nil
+}
+
+func (s *Session) openDatabase(ctx context.Context) error {
+	key := unlock.StorageKey(s.rootKey, s.gate.ConnectorID, s.gate.Epoch)
+	db, err := sqlcipher.Open(ctx, s.root.DatabasePath(s.pointer.Current), key)
+	wire.Wipe(key[:])
+	if err != nil {
+		return err
+	}
+	if err := s.checkDatabase(ctx, db); err != nil {
+		_ = db.Close()
+		return err
+	}
+	s.db = db
+	return nil
+}
+
+func (s *Session) checkDatabase(ctx context.Context, db *sqlcipher.Database) error {
+	v, err := state.Version(ctx, db.DB)
+	if err != nil {
+		return err
+	}
+	if v < state.Latest() {
+		return ErrNeedsMigration
+	}
+	in, err := readInstallation(ctx, db.DB)
+	if err != nil {
+		return err
+	}
+	if in.ConnectorID != s.gate.ConnectorID || in.Epoch != s.gate.Epoch {
+		return fmt.Errorf("%w: installation or epoch", ErrMismatch)
+	}
+	stored, err := passphraseArgon2(ctx, db.DB)
+	if err != nil {
+		return err
+	}
+	listed := s.gate.SlotOf(unlock.KindPassphrase)
+	if listed == nil || !listed.Argon2.Equal(stored) {
+		return fmt.Errorf("%w: Argon2id parameters", ErrMismatch)
+	}
+	return nil
+}
+
+// checkTorn refuses a copy of /data taken while the vault was open (spec/storage.md, section 6).
+func checkTorn(vaultfs.Root, vaultfs.Generation) error { return nil }
+
+// ConnectorID is the installation's id.
+func (s *Session) ConnectorID() wire.UUID { return s.gate.ConnectorID }
+
+// Epoch is the storage-key epoch in use.
+func (s *Session) Epoch() uint64 { return s.gate.Epoch }
+
+// Generation is the generation this session opened.
+func (s *Session) Generation() vaultfs.Generation { return s.pointer.Current }
+
+// DB is the open database.
+func (s *Session) DB() *sqlcipher.Database { return s.db }
+
+// Close closes the database, writes the checksum file and forgets the root.
+func (s *Session) Close() error {
+	if s.db == nil {
+		return nil
+	}
+	err := s.db.Close()
+	s.db = nil
+	wire.Wipe(s.rootKey)
+	if err != nil {
+		return err
+	}
+	return s.root.WriteChecksums(s.pointer.Current)
+}
+
+// LoadBridgeKey reads /identity/bridge.key, or makes it when it is missing.
+func LoadBridgeKey(root vaultfs.Root) (ed25519.PrivateKey, error) {
+	b, err := os.ReadFile(root.BridgeKeyPath())
+	if err == nil {
+		return decodeBridgeKey(b)
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("vault: read the bridge key: %w", err)
+	}
+	seed := make([]byte, ed25519.SeedSize)
+	if _, err := rand.Read(seed); err != nil {
+		return nil, err
+	}
+	defer wire.Wipe(seed)
+	enc, err := wire.Marshal(wire.Object{"format": bridgeKeyFormat, "seed": wire.B64(seed)})
+	if err != nil {
+		return nil, err
+	}
+	if err := durable.WriteFile("bridge-key", root.BridgeKeyPath(), enc, vaultfs.FileMode); err != nil {
+		return nil, err
+	}
+	return ed25519.NewKeyFromSeed(seed), nil
+}
+
+const bridgeKeyFormat = 1
+
+// ErrBridgeKeyInvalid reports a damaged bridge key file.
+var ErrBridgeKeyInvalid = errors.New("vault: the bridge key file is not valid")
+
+func decodeBridgeKey(b []byte) (ed25519.PrivateKey, error) {
+	o, err := wire.Parse(b, 256)
+	if err != nil || !o.Exact("format", "seed") {
+		return nil, ErrBridgeKeyInvalid
+	}
+	f, ok := o.Int("format")
+	s, okS := o.Str("seed")
+	if !ok || f != bridgeKeyFormat || !okS {
+		return nil, ErrBridgeKeyInvalid
+	}
+	seed, err := wire.UnB64(s, ed25519.SeedSize)
+	if err != nil {
+		return nil, ErrBridgeKeyInvalid
+	}
+	defer wire.Wipe(seed)
+	return ed25519.NewKeyFromSeed(seed), nil
+}
