@@ -212,8 +212,8 @@ type Session struct {
 }
 
 // Open runs the steps of every open up to the open database (spec/storage.md, section 5, steps 1 to 3):
-// it removes what a crash left, checks for a torn copy, opens the root with the credential, and opens
-// the database with the storage key. The database must agree with the gate on the installation, the
+// it removes what a crash left, refuses a torn copy, opens the root with the credential, sets the open
+// marks, and opens the database with the storage key. The database must agree with the gate on the installation, the
 // epoch and the passphrase slot's Argon2id parameters.
 func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, error) {
 	p, err := root.ReadPointer()
@@ -223,16 +223,21 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, er
 	if err := removeLeftovers(root, p); err != nil {
 		return nil, err
 	}
-	if err := checkTorn(root, p.Current); err != nil {
-		return nil, err
-	}
 	// The gate's reader refuses Argon2id parameters out of bounds before any of them is used.
 	g, err := gate.ReadFile(root, p.Current)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkTorn(root, p.Current, g.ConnectorID); err != nil {
+		return nil, err
+	}
 	rootKey, err := openRoot(g, cred)
 	if err != nil {
+		return nil, err
+	}
+	// The marks go down before the database is opened: opening it may change its files.
+	if err := writeMarks(root, p.Current, g.ConnectorID); err != nil {
+		wire.Wipe(rootKey)
 		return nil, err
 	}
 	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: cred.Kind}
@@ -285,7 +290,7 @@ func openRoot(g *gate.Gate, cred Credential) ([]byte, error) {
 }
 
 func (s *Session) openDatabase(ctx context.Context) error {
-	key := unlock.StorageKey(s.rootKey, s.gate.ConnectorID, s.gate.Epoch)
+	key := deriveStorageKey(s.rootKey, s.gate)
 	db, err := sqlcipher.Open(ctx, s.root.DatabasePath(s.pointer.Current), key)
 	wire.Wipe(key[:])
 	if err != nil {
@@ -325,8 +330,9 @@ func (s *Session) checkDatabase(ctx context.Context, db *sqlcipher.Database) err
 	return nil
 }
 
-// checkTorn refuses a copy of /data taken while the vault was open (spec/storage.md, section 6).
-func checkTorn(vaultfs.Root, vaultfs.Generation) error { return nil }
+func deriveStorageKey(rootKey []byte, g *gate.Gate) [32]byte {
+	return unlock.StorageKey(rootKey, g.ConnectorID, g.Epoch)
+}
 
 // ConnectorID is the installation's id.
 func (s *Session) ConnectorID() wire.UUID { return s.gate.ConnectorID }
@@ -340,7 +346,7 @@ func (s *Session) Generation() vaultfs.Generation { return s.pointer.Current }
 // DB is the open database.
 func (s *Session) DB() *sqlcipher.Database { return s.db }
 
-// Close closes the database, writes the checksum file and forgets the root.
+// Close closes the database, forgets the root, writes the checksum file and removes the open marks.
 func (s *Session) Close() error {
 	if s.db == nil {
 		return nil
@@ -351,7 +357,10 @@ func (s *Session) Close() error {
 	if err != nil {
 		return err
 	}
-	return s.root.WriteChecksums(s.pointer.Current)
+	if err := s.root.WriteChecksums(s.pointer.Current); err != nil {
+		return err
+	}
+	return removeMarks(s.root, s.gate.ConnectorID)
 }
 
 // LoadBridgeKey reads /identity/bridge.key, or makes it when it is missing.
