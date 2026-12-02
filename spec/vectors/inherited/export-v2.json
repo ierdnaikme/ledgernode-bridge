@@ -1,0 +1,146 @@
+{
+  "format": "lnx-export-v2-vector-v1",
+  "description": "Plaintext export payloads (envelope payload, not the envelope) for schema versions 1 and 2. The envelope header stays at version 1. Valid payloads must decode to the listed balances; every rejection must be refused.",
+  "export_id": "018f6b8c-7a2d-4a5e-9c11-223344556677",
+  "created_at": "2026-04-10T08:00:00Z",
+  "valid": [
+    {
+      "name": "v2_with_balances",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "schema_version": 2,
+      "balances": [
+        {
+          "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+          "amount": "1234.56",
+          "credit_debit": "credit",
+          "currency": "EUR",
+          "reference_date": "2026-04-09"
+        },
+        {
+          "source_account_key": "8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d",
+          "amount": "87.10",
+          "credit_debit": "debit",
+          "currency": "EUR",
+          "reference_date": "2026-04-08"
+        }
+      ],
+      "transaction_count": 1
+    },
+    {
+      "name": "v2_without_balances",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "schema_version": 2,
+      "balances": [],
+      "transaction_count": 1
+    },
+    {
+      "name": "v1_unchanged",
+      "payload_json": "{\"schema_version\":1,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "schema_version": 1,
+      "balances": [],
+      "transaction_count": 1
+    },
+    {
+      "name": "v2_supersedes_digest",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":\"f31b1e1a49ed2dcb287c7861a6de184ef55e97fb2f1f791e9aee402727049838\"}]}",
+      "schema_version": 2,
+      "balances": [],
+      "transaction_count": 1,
+      "supersedes_digests": [
+        "f31b1e1a49ed2dcb287c7861a6de184ef55e97fb2f1f791e9aee402727049838"
+      ]
+    }
+  ],
+  "rejections": [
+    {
+      "name": "balance_in_v1",
+      "payload_json": "{\"schema_version\":1,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "a balance is forbidden when schema_version is 1"
+    },
+    {
+      "name": "unknown_payload_version",
+      "payload_json": "{\"schema_version\":3,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "payload version 3 does not exist"
+    },
+    {
+      "name": "kind_not_booked",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"available\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "only booked balances exist"
+    },
+    {
+      "name": "negative_amount",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"-1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "the amount is unsigned; the side is credit_debit"
+    },
+    {
+      "name": "exponent_amount",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1e3\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "not a decimal string"
+    },
+    {
+      "name": "numeric_amount",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":1234.56,\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "the amount is a string"
+    },
+    {
+      "name": "lowercase_currency",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"eur\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "currency is upper-case ISO 4217"
+    },
+    {
+      "name": "impossible_date",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-02-31\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "February has no 31st; the phone refuses the whole export"
+    },
+    {
+      "name": "bad_month",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-13-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "month 13"
+    },
+    {
+      "name": "bad_side",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"both\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "side is credit or debit"
+    },
+    {
+      "name": "missing_kind",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\"}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "kind is required"
+    },
+    {
+      "name": "extra_balance_field",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":{\"amount\":\"1234.56\",\"credit_debit\":\"credit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-09\",\"kind\":\"booked\",\"extra\":1}},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "no unknown fields"
+    },
+    {
+      "name": "null_balance",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\",\"balance\":null},{\"source_account_key\":\"8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d\",\"name\":\"Card\",\"currency\":\"EUR\",\"balance\":{\"amount\":\"87.10\",\"credit_debit\":\"debit\",\"currency\":\"EUR\",\"reference_date\":\"2026-04-08\",\"kind\":\"booked\"}}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"REF-000123\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-02\",\"amount\":\"1234.56\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"CARD PURCHASE\",\"Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b\"}]}",
+      "reason": "an absent balance is omitted, never null"
+    },
+    {
+      "name": "supersedes_digest_in_v1",
+      "payload_json": "{\"schema_version\":1,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":\"f31b1e1a49ed2dcb287c7861a6de184ef55e97fb2f1f791e9aee402727049838\"}]}",
+      "reason": "supersedes_digest is forbidden when schema_version is 1"
+    },
+    {
+      "name": "supersedes_digest_uppercase_hex",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":\"F31B1E1A49ED2DCB287C7861A6DE184EF55E97FB2F1F791E9AEE402727049838\"}]}",
+      "reason": "the digest is lowercase hex"
+    },
+    {
+      "name": "supersedes_digest_equals_own_digest",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\"}]}",
+      "reason": "a row cannot supersede itself"
+    },
+    {
+      "name": "supersedes_digest_wrong_length",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":\"f31b1e1a49ed2dcb287c7861a6de184ef55e97fb2f1f791e9aee40272704983\"}]}",
+      "reason": "the digest is exactly 64 hex characters"
+    },
+    {
+      "name": "null_supersedes_digest",
+      "payload_json": "{\"schema_version\":2,\"export_id\":\"018f6b8c-7a2d-4a5e-9c11-223344556677\",\"created_at\":\"2026-04-10T08:00:00Z\",\"accounts\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"name\":\"Checking\",\"currency\":\"EUR\",\"iban_masked\":\"LU••1234\"}],\"transactions\":[{\"source_account_key\":\"3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21\",\"entry_reference\":\"BGL-0000417\",\"booking_date\":\"2026-08-01\",\"value_date\":\"2026-08-01\",\"amount\":\"19.49\",\"currency\":\"EUR\",\"credit_debit\":\"debit\",\"status\":\"booked\",\"remittance_information\":[\"PURCHASE 30/07/26 Café Ω 42\"],\"counterparty_name\":\"Grocery Store\",\"source_content_digest\":\"20843694a36e46041ae99760945bb27688c82679633051558954bc5dfb34e586\",\"supersedes_digest\":null}]}",
+      "reason": "an absent supersedes_digest is omitted, never null"
+    }
+  ]
+}

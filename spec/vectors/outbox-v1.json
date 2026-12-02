@@ -1,0 +1,640 @@
+{
+  "acknowledgement": {
+    "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+    "message_hex": "4c4e4252494447452d50484f4e452d5349472d76310000000361636b0000002462306231623262332d623462352d343662372d623862392d6261626262636264626562660000002463306331633263332d633463352d343663372d383863392d6361636263636364636563660000000000000020bb2c015ee8f57e2a724f38a71dc33eab556269f495b140cbda17e648c4e41e58",
+    "signature": "sv6IldBPuTGD_SPKcNVdJIdERuc7l-ghSaNMeENMQljHZBsTZRpMbluWEVqCNP8RsrJ97tJ0hof5IlrVc7D6RQ"
+  },
+  "format": "lnbridge-outbox-vectors-v1",
+  "front_cases": [
+    {
+      "answer": "stored",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "the next batch",
+      "stored": []
+    },
+    {
+      "answer": "out_of_order",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "a batch after the next",
+      "stored": []
+    },
+    {
+      "answer": "stored",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "after the next is acknowledged",
+      "stored": [
+        {
+          "kind": "ack",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "stored",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "stored already",
+      "stored": [
+        {
+          "kind": "ack",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "settled",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "applied already, so no longer listed",
+      "stored": []
+    },
+    {
+      "answer": "settled",
+      "body": "{\"delivery_id\":\"2d2e2f30-3132-4334-b536-3738393a3b3c\",\"export_id\":\"f1f2f3f4-f5f6-47f8-99fa-fbfcfdfeff00\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "an export this phone never had",
+      "stored": []
+    },
+    {
+      "answer": "invalid_request",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":3,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "listed, but under another number",
+      "stored": []
+    },
+    {
+      "answer": "stored",
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.unknown\",\"v\":1}",
+      "manifest": "C",
+      "name": "a reject of the next batch",
+      "stored": []
+    },
+    {
+      "answer": "stored",
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.unknown\",\"v\":1}",
+      "manifest": "C",
+      "name": "the same reject again",
+      "stored": [
+        {
+          "kind": "reject",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "statement_conflict",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "an acknowledgement of a batch whose reject is stored",
+      "stored": [
+        {
+          "kind": "reject",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "out_of_order",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": "C",
+      "name": "an acknowledgement after a stored reject",
+      "stored": [
+        {
+          "kind": "reject",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "out_of_order",
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"named_accounts\":[],\"named_rows\":[],\"number\":3,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.unknown\",\"v\":1}",
+      "manifest": "C",
+      "name": "a reject after a stored reject",
+      "stored": [
+        {
+          "kind": "reject",
+          "number": 2
+        }
+      ]
+    },
+    {
+      "answer": "unavailable",
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "manifest": null,
+      "name": "no manifest written yet, as after a restore",
+      "stored": []
+    }
+  ],
+  "inputs": {
+    "app_version": "1.0.0 (100)",
+    "bank_public_key": "i7BOHBuD3d8xH1vN33xQ7ePAgC9H7HluKhMc9BKY2fM",
+    "bank_seed_hex": "303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f",
+    "bridge_seed_hex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+    "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+    "phone_signing_private_hex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "phone_signing_public_key": "BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo",
+    "recipient_id": "c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf"
+  },
+  "limits": {
+    "ack_body": 1024,
+    "batch_payload_bytes": 8388608,
+    "batch_rows": 10000,
+    "batches_per_delivery": 256,
+    "context_rows": 1000,
+    "lnx_file_max": 67109143,
+    "lnx_file_min": 295,
+    "named_accounts": 64,
+    "named_rows": 256,
+    "overlap_rows": 1000,
+    "reason": 64,
+    "reject_body": 32768
+  },
+  "manifest_rejections": [
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlM2U0ZTVlNi1lN2U4LTQ5ZWEtOGJlYy1lZGVlZWZmMGYxZjIiLCJudW1iZXIiOjMsInNoYTI1NiI6Ik9OVVIxcTRDUTJhSHd0SVdOZFpKMlVKSUhpc0FMT2tjaUFGUXMzRmVjWXMiLCJzaXplIjo0MDk5fV0sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjoiMWQxZTFmMjAtMjEyMi00MzI0LWE1MjYtMjcyODI5MmEyYjJjIiwia2luZCI6Im1hbmlmZXN0IiwicmVjaXBpZW50X2lkIjoiYzBjMWMyYzMtYzRjNS00NmM3LTg4YzktY2FjYmNjY2RjZWNmIiwidiI6MSwidmVyc2lvbiI6Mn0\",\"signature\":\"Szajbe_oblaTcceAWZssJhNR4C3L8HkEfHJKnfqme1IiJmKTvOwTIAgybdvpg_XnJABfyUbnpV4Mym2ytSCWBA\"}",
+      "name": "a gap inside the list",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fV0sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjoiMWQxZTFmMjAtMjEyMi00MzI0LWE1MjYtMjcyODI5MmEyYjJjIiwia2luZCI6Im1hbmlmZXN0IiwicmVjaXBpZW50X2lkIjoiYzBjMWMyYzMtYzRjNS00NmM3LTg4YzktY2FjYmNjY2RjZWNmIiwidiI6MSwidmVyc2lvbiI6Mn0\",\"signature\":\"Uw0cej_4pv-_lrAsnZZFVTKBJHtQ9xONrzVqt7sbxtHXf1_xVQyk1RQ-Wtsz_dVAH2obl6msgNxtMOMkbKN-BA\"}",
+      "name": "the list does not reach the last batch",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMWUyZTNlNC1lNWU2LTQ3ZTgtODllYS1lYmVjZWRlZWVmZjAiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjoyfQ\",\"signature\":\"9Ki3zKV9EMn0M_k_x10PXSC_BAuff5Cpj75IHZVztfYUn98yP_hT4QrywHR-9nRj-oF0oqa8Yy8ph5VKE-jEBw\"}",
+      "name": "the same export twice",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOm51bGwsImtpbmQiOiJtYW5pZmVzdCIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInYiOjEsInZlcnNpb24iOjJ9\",\"signature\":\"Qwv1Emtbr6RgbagWYeejMadLCrGfBkJjwkoago5S7ADq55CvcQjgLdvvtYn2BLyIO4EvwxiFW73Xa-BvUQ8OCA\"}",
+      "name": "no delivery but a batch",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6Mjk0fSx7ImV4cG9ydF9pZCI6ImUyZTNlNGU1LWU2ZTctNDhlOS04YWViLWVjZWRlZWVmZjBmMSIsIm51bWJlciI6Miwic2hhMjU2IjoiRjFDYlg1UmtadUVTTF85bTdoV2ZUZVg1OEUxdVNYNkduNmJ1dXBSYUNhYyIsInNpemUiOjQwOTh9LHsiZXhwb3J0X2lkIjoiZTNlNGU1ZTYtZTdlOC00OWVhLThiZWMtZWRlZWVmZjBmMWYyIiwibnVtYmVyIjozLCJzaGEyNTYiOiJPTlVSMXE0Q1EyYUh3dElXTmRaSjJVSklIaXNBTE9rY2lBRlFzM0ZlY1lzIiwic2l6ZSI6NDA5OX1dLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJkZWxpdmVyeV9pZCI6IjFkMWUxZjIwLTIxMjItNDMyNC1hNTI2LTI3MjgyOTJhMmIyYyIsImtpbmQiOiJtYW5pZmVzdCIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInYiOjEsInZlcnNpb24iOjJ9\",\"signature\":\"OHZun8lJ5AFHDBgeICqxs_v7lGRAX5yPi6pMQ2ij1tAlAoKHOJuGRDnIdB2QI_h_rPq2FNe20nesUnRCOnP5Dg\"}",
+      "name": "a file smaller than an empty envelope",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjowfQ\",\"signature\":\"M2ySdXPx-TP22Icl1YTIzRNEl5a4j8_al6rmwgtrxtxjsPi7YxkI3tXdP9xCCouGPBAbI7wXU-P7l5wwP9LSCA\"}",
+      "name": "version 0",
+      "verdict": "refuse_invalid"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MjU3LCJiYXRjaGVzIjpbXSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjoyfQ\",\"signature\":\"UuwyxuqSyLtjTIeqFfhaF1NNA5p0qRNXg-lSWqrJ-tqwU_ia7fA1duz78Ue42RRFA6G7TQISfl5uZ1INsNIcCA\"}",
+      "name": "more than 256 batches",
+      "verdict": "refuse_invalid"
+    }
+  ],
+  "manifests": [
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MCwiYmF0Y2hlcyI6W10sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjpudWxsLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjoxfQ\",\"signature\":\"7De3u7Xrg1KPQxnOxnV6kyI2s5PlcYc64L5cd8Xd-HFOx9TnuPjGNfFQ2pu4n3D8pzkWoO6RFiLhMdTsJvCvDg\"}",
+      "inner": "{\"batch_count\":0,\"batches\":[],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":null,\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":1}",
+      "name": "A"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjoyfQ\",\"signature\":\"ocHoezed18t2P_UVQID9c6nEjhWI40DiilScTG__59DxWwWH_okMWM6rktsL-6Bz87Xni70_xVv1urKYh8nACQ\"}",
+      "inner": "{\"batch_count\":3,\"batches\":[{\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"sha256\":\"dvWIpBPXVFKjSp0Fm2oc61sy0pj9OJjJbUzUdR75XBA\",\"size\":4097},{\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"sha256\":\"F1CbX5RkZuESL_9m7hWfTeX58E1uSX6Gn6buupRaCac\",\"size\":4098},{\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"sha256\":\"ONUR1q4CQ2aHwtIWNdZJ2UJIHisALOkciAFQs3FecYs\",\"size\":4099}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":2}",
+      "name": "B"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTJlM2U0ZTUtZTZlNy00OGU5LThhZWItZWNlZGVlZWZmMGYxIiwibnVtYmVyIjoyLCJzaGEyNTYiOiJGMUNiWDVSa1p1RVNMXzltN2hXZlRlWDU4RTF1U1g2R242YnV1cFJhQ2FjIiwic2l6ZSI6NDA5OH0seyJleHBvcnRfaWQiOiJlM2U0ZTVlNi1lN2U4LTQ5ZWEtOGJlYy1lZGVlZWZmMGYxZjIiLCJudW1iZXIiOjMsInNoYTI1NiI6Ik9OVVIxcTRDUTJhSHd0SVdOZFpKMlVKSUhpc0FMT2tjaUFGUXMzRmVjWXMiLCJzaXplIjo0MDk5fV0sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjoiMWQxZTFmMjAtMjEyMi00MzI0LWE1MjYtMjcyODI5MmEyYjJjIiwia2luZCI6Im1hbmlmZXN0IiwicmVjaXBpZW50X2lkIjoiYzBjMWMyYzMtYzRjNS00NmM3LTg4YzktY2FjYmNjY2RjZWNmIiwidiI6MSwidmVyc2lvbiI6M30\",\"signature\":\"xAb1F5xwJjZmZiHk53HRQbFlmb6KR4cjSp_tv3bUJcLCnN1ANei0Lrcf7iEoPWukPFXqGiIgrhDryaye1DsqAA\"}",
+      "inner": "{\"batch_count\":3,\"batches\":[{\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"sha256\":\"F1CbX5RkZuESL_9m7hWfTeX58E1uSX6Gn6buupRaCac\",\"size\":4098},{\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"sha256\":\"ONUR1q4CQ2aHwtIWNdZJ2UJIHisALOkciAFQs3FecYs\",\"size\":4099}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":3}",
+      "name": "C"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTNlNGU1ZTYtZTdlOC00OWVhLThiZWMtZWRlZWVmZjBmMWYyIiwibnVtYmVyIjozLCJzaGEyNTYiOiJPTlVSMXE0Q1EyYUh3dElXTmRaSjJVSklIaXNBTE9rY2lBRlFzM0ZlY1lzIiwic2l6ZSI6NDA5OX1dLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJkZWxpdmVyeV9pZCI6IjFkMWUxZjIwLTIxMjItNDMyNC1hNTI2LTI3MjgyOTJhMmIyYyIsImtpbmQiOiJtYW5pZmVzdCIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInYiOjEsInZlcnNpb24iOjR9\",\"signature\":\"bhn1OEwrbPEOD4x0peN2zKhCZWvgi0PHi2rTLOJS6TVhBLcYT0G_Ii6viWiw6InDbRmMDTIYhtdsZsq_A6_nDw\"}",
+      "inner": "{\"batch_count\":3,\"batches\":[{\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"sha256\":\"ONUR1q4CQ2aHwtIWNdZJ2UJIHisALOkciAFQs3FecYs\",\"size\":4099}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":4}",
+      "name": "D"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MCwiYmF0Y2hlcyI6W10sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjpudWxsLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjo1fQ\",\"signature\":\"M0yy_Olv60LlYIt7f5x5Wb53_oDNX0KnYEyNxe4KbE1bCSAPMX3gjo-u84cHZmPQedrj2PS6BZc_YuOg4VOaCQ\"}",
+      "inner": "{\"batch_count\":0,\"batches\":[],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":null,\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":5}",
+      "name": "E"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MiwiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZjFmMmYzZjQtZjVmNi00N2Y4LTk5ZmEtZmJmY2ZkZmVmZjAwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJNd3Niekx1cDROeDM4ZzZzQXRnOC1FTnpBYlJFZThYS0FPX191SlcwUldBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJmMmYzZjRmNS1mNmY3LTQ4ZjktOWFmYi1mY2ZkZmVmZjAwMDEiLCJudW1iZXIiOjIsInNoYTI1NiI6IlFpX0VKNEtjTFVGWW9EZEdVZVIzZnpraFhSRmx6ZWVjcGhqTTQ4dzNXZDQiLCJzaXplIjo0MDk4fV0sImNvbm5lY3Rvcl9pZCI6ImIwYjFiMmIzLWI0YjUtNDZiNy1iOGI5LWJhYmJiY2JkYmViZiIsImRlbGl2ZXJ5X2lkIjoiMmQyZTJmMzAtMzEzMi00MzM0LWI1MzYtMzczODM5M2EzYjNjIiwia2luZCI6Im1hbmlmZXN0IiwicmVjaXBpZW50X2lkIjoiYzBjMWMyYzMtYzRjNS00NmM3LTg4YzktY2FjYmNjY2RjZWNmIiwidiI6MSwidmVyc2lvbiI6Nn0\",\"signature\":\"hoWjwxyVB3ZRKTKLUXrXuQy3Kb9H6_1nR2hF607UZ1KppHAJuBrWiQdWKWkhVG3UjOraDEj0wM4Kq2K4RI8iAg\"}",
+      "inner": "{\"batch_count\":2,\"batches\":[{\"export_id\":\"f1f2f3f4-f5f6-47f8-99fa-fbfcfdfeff00\",\"number\":1,\"sha256\":\"MwsbzLup4Nx38g6sAtg8-ENzAbREe8XKAO__uJW0RWA\",\"size\":4097},{\"export_id\":\"f2f3f4f5-f6f7-48f9-9afb-fcfdfeff0001\",\"number\":2,\"sha256\":\"Qi_EJ4KcLUFYoDdGUeR3fzkhXRFlzeecphjM48w3Wd4\",\"size\":4098}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"2d2e2f30-3132-4334-b536-3738393a3b3c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":6}",
+      "name": "F"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTNlNGU1ZTYtZTdlOC00OWVhLThiZWMtZWRlZWVmZjBmMWYyIiwibnVtYmVyIjozLCJzaGEyNTYiOiJPTlVSMXE0Q1EyYUh3dElXTmRaSjJVSklIaXNBTE9rY2lBRlFzM0ZlY1lzIiwic2l6ZSI6NDA5OX1dLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJkZWxpdmVyeV9pZCI6IjFkMWUxZjIwLTIxMjItNDMyNC1hNTI2LTI3MjgyOTJhMmIyYyIsImtpbmQiOiJtYW5pZmVzdCIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInYiOjEsInZlcnNpb24iOjN9\",\"signature\":\"sZ9320H_9Nm-uqn27koD6NvCNuhs4DyZgLLAadmuxAV5NiMZqRbK3rMLzSMlXiP5dJh9vbDM5LLBM42AZJt4Aw\"}",
+      "inner": "{\"batch_count\":3,\"batches\":[{\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"sha256\":\"ONUR1q4CQ2aHwtIWNdZJ2UJIHisALOkciAFQs3FecYs\",\"size\":4099}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":3}",
+      "name": "G"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MiwiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZjJmM2Y0ZjUtZjZmNy00OGY5LTlhZmItZmNmZGZlZmYwMDAxIiwibnVtYmVyIjoyLCJzaGEyNTYiOiJRaV9FSjRLY0xVRllvRGRHVWVSM2Z6a2hYUkZsemVlY3Boak00OHczV2Q0Iiwic2l6ZSI6NDA5OH1dLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJkZWxpdmVyeV9pZCI6IjJkMmUyZjMwLTMxMzItNDMzNC1iNTM2LTM3MzgzOTNhM2IzYyIsImtpbmQiOiJtYW5pZmVzdCIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInYiOjEsInZlcnNpb24iOjd9\",\"signature\":\"v5_n5fyAQZHXaTMeq8T3BVTQfrcu1jgLVCHvGJ2uAbLCs5pRLngJA7_3z4LFZ8OBjPGGPERQVxTcmrY0k798Dw\"}",
+      "inner": "{\"batch_count\":2,\"batches\":[{\"export_id\":\"f2f3f4f5-f6f7-48f9-9afb-fcfdfeff0001\",\"number\":2,\"sha256\":\"Qi_EJ4KcLUFYoDdGUeR3fzkhXRFlzeecphjM48w3Wd4\",\"size\":4098}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"2d2e2f30-3132-4334-b536-3738393a3b3c\",\"kind\":\"manifest\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"v\":1,\"version\":7}",
+      "name": "J"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMGMxYzJjMy1jNGM1LTQ2YzctODhjOS1jYWNiY2NjZGNlY2YiLCJ2IjoxLCJ2ZXJzaW9uIjoyfQ\",\"signature\":\"CA4P8lE1zkrOxLH8QW97uUfFAACBXSwo00J4ck2_icdxy2a7xiBVrsthJEAWtrcGUMCD1AGX45XUFIZI1EZzBA\"}",
+      "name": "H",
+      "note": "B signed with the bridge key instead of the bank-data key"
+    },
+    {
+      "envelope": "{\"body\":\"eyJiYXRjaF9jb3VudCI6MywiYmF0Y2hlcyI6W3siZXhwb3J0X2lkIjoiZTFlMmUzZTQtZTVlNi00N2U4LTg5ZWEtZWJlY2VkZWVlZmYwIiwibnVtYmVyIjoxLCJzaGEyNTYiOiJkdldJcEJQWFZGS2pTcDBGbTJvYzYxc3kwcGo5T0pqSmJVelVkUjc1WEJBIiwic2l6ZSI6NDA5N30seyJleHBvcnRfaWQiOiJlMmUzZTRlNS1lNmU3LTQ4ZTktOGFlYi1lY2VkZWVlZmYwZjEiLCJudW1iZXIiOjIsInNoYTI1NiI6IkYxQ2JYNVJrWnVFU0xfOW03aFdmVGVYNThFMXVTWDZHbjZidXVwUmFDYWMiLCJzaXplIjo0MDk4fSx7ImV4cG9ydF9pZCI6ImUzZTRlNWU2LWU3ZTgtNDllYS04YmVjLWVkZWVlZmYwZjFmMiIsIm51bWJlciI6Mywic2hhMjU2IjoiT05VUjFxNENRMmFId3RJV05kWkoyVUpJSGlzQUxPa2NpQUZRczNGZWNZcyIsInNpemUiOjQwOTl9XSwiY29ubmVjdG9yX2lkIjoiYjBiMWIyYjMtYjRiNS00NmI3LWI4YjktYmFiYmJjYmRiZWJmIiwiZGVsaXZlcnlfaWQiOiIxZDFlMWYyMC0yMTIyLTQzMjQtYTUyNi0yNzI4MjkyYTJiMmMiLCJraW5kIjoibWFuaWZlc3QiLCJyZWNpcGllbnRfaWQiOiJjMWMyYzNjNC1jNWM2LTQ3YzgtODljYS1jYmNjY2RjZWNmZDAiLCJ2IjoxLCJ2ZXJzaW9uIjoyfQ\",\"signature\":\"UvFdmbeCIrfPQpuYLWycrhYVl-R5xKovfDCkJRKd9HJqQObpgPOUS1b0LWWp9SY1VqfNp7JCIk-_HH5bj-rEDw\"}",
+      "inner": "{\"batch_count\":3,\"batches\":[{\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"sha256\":\"dvWIpBPXVFKjSp0Fm2oc61sy0pj9OJjJbUzUdR75XBA\",\"size\":4097},{\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"number\":2,\"sha256\":\"F1CbX5RkZuESL_9m7hWfTeX58E1uSX6Gn6buupRaCac\",\"size\":4098},{\"export_id\":\"e3e4e5e6-e7e8-49ea-8bec-edeeeff0f1f2\",\"number\":3,\"sha256\":\"ONUR1q4CQ2aHwtIWNdZJ2UJIHisALOkciAFQs3FecYs\",\"size\":4099}],\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"kind\":\"manifest\",\"recipient_id\":\"c1c2c3c4-c5c6-47c8-89ca-cbcccdcecfd0\",\"v\":1,\"version\":2}",
+      "name": "I",
+      "note": "B for another pairing"
+    }
+  ],
+  "note": "Test vectors for the LedgerNode Bridge protocol. Every key, secret and identifier here is a public test value: never use one outside tests. Byte strings are given as base64url (as on the wire) or hex (with a _hex suffix); an implementation reproduces the hex, the JSON copies are for reading.",
+  "phone_manifest_cases": [
+    {
+      "import": [],
+      "name": "nothing seen, 404",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "404",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": null,
+        "highest_version": 0,
+        "rejected": 0
+      },
+      "verdict": "nothing_yet"
+    },
+    {
+      "import": [],
+      "name": "nothing seen, an empty manifest",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "A",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": null,
+        "highest_version": 0,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "one seen, then 404",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "404",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "A",
+        "highest_version": 1,
+        "rejected": 0
+      },
+      "verdict": "refuse_older"
+    },
+    {
+      "import": [],
+      "name": "the same version, the same bytes",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "A",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "A",
+        "highest_version": 1,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "a lower version",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "A",
+      "state": {
+        "committed": 0,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "B",
+        "highest_version": 2,
+        "rejected": 0
+      },
+      "verdict": "refuse_older"
+    },
+    {
+      "import": [
+        1,
+        2,
+        3
+      ],
+      "name": "a new delivery",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "B",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "A",
+        "highest_version": 1,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [
+        2,
+        3
+      ],
+      "name": "batch 1 committed, its acknowledgement not applied yet",
+      "reacknowledge": [
+        1
+      ],
+      "reject_again": [],
+      "response": "B",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "B",
+        "highest_version": 2,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [
+        2,
+        3
+      ],
+      "name": "batch 1 applied",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "C",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "B",
+        "highest_version": 2,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [
+        3
+      ],
+      "name": "batch 2 committed, acknowledgement lost",
+      "reacknowledge": [
+        2
+      ],
+      "reject_again": [],
+      "response": "C",
+      "state": {
+        "committed": 2,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "C",
+        "highest_version": 3,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "the list begins after a batch the phone never committed",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "D",
+      "state": {
+        "committed": 0,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "B",
+        "highest_version": 2,
+        "rejected": 0
+      },
+      "verdict": "refuse_gap"
+    },
+    {
+      "import": [],
+      "name": "the same version with other bytes",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "G",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "C",
+        "highest_version": 3,
+        "rejected": 0
+      },
+      "verdict": "refuse_changed"
+    },
+    {
+      "import": [],
+      "name": "all settled",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "E",
+      "state": {
+        "committed": 3,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "D",
+        "highest_version": 4,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [
+        1,
+        2
+      ],
+      "name": "a delivery voided after a reject, and a new one",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "F",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "D",
+        "highest_version": 4,
+        "rejected": 0
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "a new delivery that begins at batch 2",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "J",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "E",
+        "highest_version": 5,
+        "rejected": 0
+      },
+      "verdict": "refuse_gap"
+    },
+    {
+      "import": [],
+      "name": "signed with the bridge key",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "H",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "A",
+        "highest_version": 1,
+        "rejected": 0
+      },
+      "verdict": "refuse_invalid"
+    },
+    {
+      "import": [],
+      "name": "another pairing",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "I",
+      "state": {
+        "committed": 0,
+        "delivery_id": null,
+        "highest_manifest": "A",
+        "highest_version": 1,
+        "rejected": 0
+      },
+      "verdict": "refuse_foreign"
+    },
+    {
+      "import": [],
+      "name": "batch 2 rejected, the reject not applied yet",
+      "reacknowledge": [],
+      "reject_again": [
+        2
+      ],
+      "response": "C",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "C",
+        "highest_version": 3,
+        "rejected": 2
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "batch 1 committed, its acknowledgement and the reject of batch 2 not applied yet",
+      "reacknowledge": [
+        1
+      ],
+      "reject_again": [
+        2
+      ],
+      "response": "B",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "B",
+        "highest_version": 2,
+        "rejected": 2
+      },
+      "verdict": "accept"
+    },
+    {
+      "import": [],
+      "name": "batch 2 rejected, then the reject applied",
+      "reacknowledge": [],
+      "reject_again": [],
+      "response": "E",
+      "state": {
+        "committed": 1,
+        "delivery_id": "1d1e1f20-2122-4324-a526-2728292a2b2c",
+        "highest_manifest": "C",
+        "highest_version": 3,
+        "rejected": 2
+      },
+      "verdict": "accept"
+    }
+  ],
+  "reject_named": {
+    "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[\"0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3\"],\"named_rows\":[\"0f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e\",\"a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\"],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.account_name_empty\",\"v\":1}",
+    "message_hex": "4c4e4252494447452d50484f4e452d5349472d76310000000672656a6563740000002462306231623262332d623462352d343662372d623862392d6261626262636264626562660000002463306331633263332d633463352d343663372d383863392d6361636263636364636563660000000000000020889df349b8c584fd56096950d7b350313d48f0cc6845a2aa0c5b6fd313e9b781",
+    "signature": "1osuTfNij3plXpv9Bmil77rRWOANgh6faQDUpMknIAgqVlvIb4PVR7ZZRBj94FVlD-bcV1wjHNCYL7RBSVpdpw"
+  },
+  "reject_unnamed": {
+    "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.unknown\",\"v\":1}",
+    "message_hex": "4c4e4252494447452d50484f4e452d5349472d76310000000672656a6563740000002462306231623262332d623462352d343662372d623862392d6261626262636264626562660000002463306331633263332d633463352d343663372d383863392d636163626363636463656366000000000000002013d6a627085620016613a5671d601aa0d5fe81a6e62454fc0233fae51f43403d",
+    "signature": "SdxhqToMmc0rOXHt1EUGTzLcv74rjCKMG-6SYEt2lUTQJ9C4vC7Csm-Ue_AW6HOiYWo5NsMC7TGkEBWBVhGZxw"
+  },
+  "statement_rejections": [
+    {
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "path names another export",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "ack"
+    },
+    {
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":0,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "batch number 0",
+      "path_export_id": "e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0",
+      "route": "ack"
+    },
+    {
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "an acknowledgement on the reject route",
+      "path_export_id": "e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0",
+      "route": "reject"
+    },
+    {
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[\"0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3\"],\"named_rows\":[\"0f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e\",\"a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\"],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.account_name_empty\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "a reject on the acknowledgement route",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "ack"
+    },
+    {
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\", \"export_id\":\"e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0\",\"number\":1,\"protocol\":\"lnbridge-ack\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "white space",
+      "path_export_id": "e1e2e3e4-e5e6-47e8-89ea-ebecedeeeff0",
+      "route": "ack"
+    },
+    {
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[\"0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b\",\"0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a\"],\"named_rows\":[],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.x\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "accounts out of order",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "reject"
+    },
+    {
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[\"abababababababababababababababababababababababababababababababab\",\"abababababababababababababababababababababababababababababababab\"],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.x\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "a row twice",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "reject"
+    },
+    {
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\"],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.x\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "a row digest in upper case",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "reject"
+    },
+    {
+      "body": "{\"app_version\":\"1.0.0 (100)\",\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[],\"named_rows\":[],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"Decode\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "a reason in upper case",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "reject"
+    },
+    {
+      "body": "{\"delivery_id\":\"1d1e1f20-2122-4324-a526-2728292a2b2c\",\"export_id\":\"e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1\",\"named_accounts\":[\"0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3\"],\"named_rows\":[\"0f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e\",\"a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\"],\"number\":2,\"protocol\":\"lnbridge-reject\",\"reason\":\"decode.account_name_empty\",\"v\":1}",
+      "error": "invalid_request",
+      "name": "no app version",
+      "path_export_id": "e2e3e4e5-e6e7-48e9-8aeb-ecedeeeff0f1",
+      "route": "reject"
+    }
+  ]
+}

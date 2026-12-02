@@ -1,0 +1,536 @@
+{
+  "format": "ln-connector/source-content/1",
+  "description": "Canonical source-content encoding and digest known answers. Every mutation must produce a different digest.",
+  "domain": "LN-SOURCE-CONTENT-v1",
+  "base": {
+    "name": "base",
+    "transaction": {
+      "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+      "entry_reference": "REF-000123",
+      "booking_date": "2026-08-01",
+      "value_date": "2026-08-02",
+      "amount": "1234.56",
+      "currency": "EUR",
+      "credit_debit": "debit",
+      "status": "booked",
+      "remittance_information": [
+        "CARD PURCHASE",
+        "Café Ω 42"
+      ],
+      "counterparty_name": "Grocery Store"
+    },
+    "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+    "source_content_digest": "2f36e55a5f1ff162f0d5b6bb9351998f14d286ea068d847ddcc3ba7f2a2dfc7b"
+  },
+  "mutations": [
+    {
+      "name": "source_account_key",
+      "transaction": {
+        "source_account_key": "8c1d2b3a-4e5f-4a6b-9c8d-7e6f5a4b3c2d",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002438633164326233612d346535662d346136622d396338642d3765366635613462336332640000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "97717fe324eb0fc9c198cf0411c29c0fbf32228ac6738b98fd411d5ac1387a57"
+    },
+    {
+      "name": "entry_reference_changed",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000124",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132340000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "cc61221534d4cc51b6b6752feac43dbd1b5ea259dac0fccd3080c0d901baba68"
+    },
+    {
+      "name": "entry_reference_empty",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d326635633962306336643231000000000000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "2533df181b35fed30f2675024d9994e577f8c15ad80ba9586d93db3b4d00d070"
+    },
+    {
+      "name": "entry_reference_null",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": null,
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d326635633962306336643231ffffffff0000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "91b94bf997e7f6b58e71c9ee9b2404a9f80f9645a63a38654bad420565b73034"
+    },
+    {
+      "name": "booking_date",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-02",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30320000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "914e7535a7e3e615de4752d5a52ac4ada095104b1926760c690270866c47cba5"
+    },
+    {
+      "name": "value_date_changed",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-03",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303300000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "a583fd5e589c69595462030253b151d50c8638cea587356cf5b04f891eb535c1"
+    },
+    {
+      "name": "value_date_null",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": null,
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d3031ffffffff00000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "14b1a47fee08b8b8e94ef114d1c7ea3806a04d4b88c056868a6e439f84163aba"
+    },
+    {
+      "name": "amount",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.60",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e36300000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "e57b31beb13ba3995736879ae2ea2818423a26d53088ca91394e6cb673c501ce"
+    },
+    {
+      "name": "amount_trailing_zero",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.560",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000008313233342e3536300000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "1e2a332dd836c1b94326936cb963bf427a82548d06f2e34280b3c6f471e18038"
+    },
+    {
+      "name": "currency",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "SEK",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000353454b00000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "2e94b41febd78954f283bf276a9bd54a1b89020de78283c4450341d935535e1c"
+    },
+    {
+      "name": "credit_debit",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "credit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e3536000000034555520000000663726564697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000d47726f636572792053746f7265",
+      "source_content_digest": "32883b1623e25ec7536ca6d16e4697ab74e6f67c1ebf7079d4d0637b0a86609b"
+    },
+    {
+      "name": "remittance_reordered",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "Café Ω 42",
+          "CARD PURCHASE"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000b436166c3a920cea92034320000000d434152442050555243484153450000000d47726f636572792053746f7265",
+      "source_content_digest": "75699800661bdd14ec7f23c902d4900df9e8ecad0d69610ec7f9ffef51b398c0"
+    },
+    {
+      "name": "remittance_shortened",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000010000000d434152442050555243484153450000000d47726f636572792053746f7265",
+      "source_content_digest": "a63c80ced7981ba18ebe34155329323b98991e4e3a6abe634d70897c2878296e"
+    },
+    {
+      "name": "remittance_empty",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [],
+        "counterparty_name": "Grocery Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000000000000d47726f636572792053746f7265",
+      "source_content_digest": "f21a0a4044cbcf59a45a08ec31134cb1b073a229793c414827b373d4cd05fde9"
+    },
+    {
+      "name": "counterparty_changed",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Other Store"
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea92034320000000b4f746865722053746f7265",
+      "source_content_digest": "f95552761438d4cea3d6e72f52f6600ea43a78ef946442010a0e4862cf6e209a"
+    },
+    {
+      "name": "counterparty_empty",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": ""
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea920343200000000",
+      "source_content_digest": "b091860273d8170c8d43d1965fefbd7de0606401c5828a254d0e9fe9e41ad68c"
+    },
+    {
+      "name": "counterparty_null",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": null
+      },
+      "canonical_hex": "4c4e2d534f555243452d434f4e54454e542d76310000002433663061316535632d396436342d346331622d386137372d3266356339623063366432310000000a5245462d3030303132330000000a323032362d30382d30310000000a323032362d30382d303200000007313233342e35360000000345555200000005646562697400000006626f6f6b6564000000020000000d434152442050555243484153450000000b436166c3a920cea9203432ffffffff",
+      "source_content_digest": "bf7c31c2b341ecc556c629d5d450323f09d5d061686135467d1d92b6300c6b4a"
+    }
+  ],
+  "rejections": [
+    {
+      "name": "zero_source_account_key",
+      "transaction": {
+        "source_account_key": "00000000-0000-0000-0000-000000000000",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "source_account_key is not a canonical UUID"
+    },
+    {
+      "name": "signed_amount",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "-1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "amount must be an unsigned decimal string"
+    },
+    {
+      "name": "empty_amount",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "amount must be an unsigned decimal string"
+    },
+    {
+      "name": "lowercase_currency",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "eur",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "currency must be ISO 4217 uppercase"
+    },
+    {
+      "name": "pending_status",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "pending",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "v1 exports booked transactions only"
+    },
+    {
+      "name": "unknown_direction",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "transfer",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "credit_debit must be credit or debit"
+    },
+    {
+      "name": "short_booking_date",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-8-1",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "CARD PURCHASE",
+          "Café Ω 42"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "booking_date must be YYYY-MM-DD"
+    },
+    {
+      "name": "too_many_remittance_lines",
+      "transaction": {
+        "source_account_key": "3f0a1e5c-9d64-4c1b-8a77-2f5c9b0c6d21",
+        "entry_reference": "REF-000123",
+        "booking_date": "2026-08-01",
+        "value_date": "2026-08-02",
+        "amount": "1234.56",
+        "currency": "EUR",
+        "credit_debit": "debit",
+        "status": "booked",
+        "remittance_information": [
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line"
+        ],
+        "counterparty_name": "Grocery Store"
+      },
+      "reason": "remittance_information exceeds 20 lines"
+    }
+  ]
+}

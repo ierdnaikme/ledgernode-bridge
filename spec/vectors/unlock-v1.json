@@ -1,0 +1,302 @@
+{
+  "aead": "AES-256-GCM",
+  "argon2id_bounds": {
+    "memory_kib_max": 1048576,
+    "memory_kib_min": 8192,
+    "parallelism_max": 4,
+    "parallelism_min": 1,
+    "passes_max": 16,
+    "passes_min": 1
+  },
+  "argon2id_default": {
+    "memory_kib": 262144,
+    "output_bytes": 32,
+    "parallelism": 1,
+    "passes": 3,
+    "salt_bytes": 16,
+    "version": 19
+  },
+  "argon2id_rejections": [
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 8191,
+      "name": "memory below 8 MiB",
+      "parallelism": 1,
+      "passes": 3
+    },
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 1048577,
+      "name": "memory above 1 GiB",
+      "parallelism": 1,
+      "passes": 3
+    },
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 16777216,
+      "name": "16 GiB",
+      "parallelism": 1,
+      "passes": 3
+    },
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 262144,
+      "name": "no pass",
+      "parallelism": 1,
+      "passes": 0
+    },
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 262144,
+      "name": "17 passes",
+      "parallelism": 1,
+      "passes": 17
+    },
+    {
+      "error": "slot.argon2_out_of_bounds",
+      "memory_kib": 262144,
+      "name": "5 threads",
+      "parallelism": 5,
+      "passes": 3
+    }
+  ],
+  "chosen_passphrase_rejections": [
+    {
+      "error": "passphrase.invalid",
+      "name": "15 bytes",
+      "text": "fifteen bytes!!"
+    },
+    {
+      "error": "passphrase.invalid",
+      "name": "129 bytes",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "error": "passphrase.invalid",
+      "name": "not ASCII",
+      "text": "correct horse bättery staple"
+    },
+    {
+      "error": "passphrase.invalid",
+      "name": "a tab",
+      "text": "correct horse\tbattery staple"
+    },
+    {
+      "error": "passphrase.invalid",
+      "name": "a space at the end",
+      "text": "correct horse battery staple "
+    }
+  ],
+  "format": "lnbridge-unlock-vectors-v1",
+  "gate_version": 2,
+  "generated_passphrase": {
+    "random_hex": "f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+    "text": "y7sf-7x7n-yvvz-hyft-zfyf-vzqz"
+  },
+  "inherited_device_slot": {
+    "connector_id": "123e4567-e89b-42d3-a456-426614174000",
+    "credential_hex": "9191919191919191919191919191919191919191919191919191919191919191",
+    "note": "ln-connector's published known answer (spec/vectors/unlock-slots.json, device_slot). Bridge derives device slots unchanged.",
+    "public_key_hex": "041e2d9d09d1e22e03d9c941509a9348978d8b14fb7f8f48cce51cbf637d298d00a3ba6ef7869a3507a76bf558876559e32db7b11f109bd0a939a70afe662c7654",
+    "seed_hex": "0585b1ca062ab1a347d8cdaf7ec7270024233f7d039f7e57f608c14aad285a14",
+    "slot_id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"
+  },
+  "kdf": "HKDF-SHA256",
+  "kem": "DHKEM(P-256, HKDF-SHA256)",
+  "kind_separation": [
+    {
+      "kind": "device",
+      "public_key_hex": "046a33605846928deb91e33f072236696461c547970355a56b0f3532784528019d4eb93933cf18dd56de79115e9d609b39e7c8c2533ce7ea9cb854aed15b0a9e36",
+      "slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf"
+    },
+    {
+      "kind": "passphrase",
+      "public_key_hex": "04f6e17dd91aa0bb01168942d67e3bfe13e62df8f39061248d106be595c83a7df9ac371c1a57faf97712cb4b2a7ee5d69836c356f5c72399f79c24486eeea9d629",
+      "slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf"
+    },
+    {
+      "kind": "recovery",
+      "public_key_hex": "04f27ce9df5199860df7d6913826e64b613787879bddd6c9e0a9513c5d29debd515633d8572b54c629108e59a7b3b01cde1c84c3649df733ea2695c75b31530050",
+      "slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf"
+    }
+  ],
+  "note": "Test vectors for the LedgerNode Bridge protocol. Every key, secret and identifier here is a public test value: never use one outside tests. Byte strings are given as base64url (as on the wire) or hex (with a _hex suffix); an implementation reproduces the hex, the JSON copies are for reading.",
+  "passphrase_slots": [
+    {
+      "argon2id": {
+        "memory_kib": 262144,
+        "output_bytes": 32,
+        "parallelism": 1,
+        "passes": 3,
+        "salt_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "version": 19
+      },
+      "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+      "credential_hex": "386a943edd2c2abe55d86c9b276a3399e8ba81b10313098035ff5f2284f8e674",
+      "info_hex": "000000146c6e2d726f6f742d736c6f742d736565642d76310000000a70617373706872617365000000105a5b5c5d5e5f4061a263646566676869",
+      "kind": "passphrase",
+      "name": "generated passphrase, default cost",
+      "passphrase": "y7sf-7x7n-yvvz-hyft-zfyf-vzqz",
+      "private_key_hex": "6fa8357d2c97a2db150de88b49e460a0b54ae7bacb9f45e4add5a23a99efef97",
+      "public_key_hex": "0443c3c02004217c8ca7fe002a4a19eb7644664f5f8e6a74c9933260847dbd40d287a4eb39590ba15837dacc6be9bb024f7a446e3963d5ac20609cd4ab5a5e99cd",
+      "salt_hex": "513616d620d516436e6fc91dd65d608c3bee070bdc7c0f6129bce45807cdfe6f",
+      "seed_hex": "361ff5f7460dcd6fe7d20174411b0a3cf1e44f9b3ea3bfa7a8e05784068548db",
+      "slot_id": "5a5b5c5d-5e5f-4061-a263-646566676869"
+    },
+    {
+      "argon2id": {
+        "memory_kib": 8192,
+        "output_bytes": 32,
+        "parallelism": 1,
+        "passes": 1,
+        "salt_hex": "a8a9aaabacadaeafb0b1b2b3b4b5b6b7",
+        "version": 19
+      },
+      "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+      "credential_hex": "97482002f4763bb80128ab1d1b092adac814d3d3b210b606fc6771920df49bcc",
+      "info_hex": "000000146c6e2d726f6f742d736c6f742d736565642d76310000000a70617373706872617365000000105a5b5c5d5e5f4061a263646566676869",
+      "kind": "passphrase",
+      "name": "chosen passphrase, lowest cost",
+      "passphrase": "correct horse battery staple",
+      "private_key_hex": "8177df548fd0cf7a426703ae6e2ecb7de8c702e77419c5378a6b598019a745fd",
+      "public_key_hex": "046bf3537914072e03076b81718c0bcb0ba118743a132026403c832dc25e7d13447b1b0681a4988b71e93acab23bb12eee44c5995fc1541c11b27a7223ea263133",
+      "salt_hex": "513616d620d516436e6fc91dd65d608c3bee070bdc7c0f6129bce45807cdfe6f",
+      "seed_hex": "4cbb35c82962f71668677ae44b4476ad1aaef2867d46caee4c55bd5224b80abe",
+      "slot_id": "5a5b5c5d-5e5f-4061-a263-646566676869"
+    }
+  ],
+  "recovery_code": {
+    "checksum": "pze0",
+    "key_hex": "9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babb",
+    "rejections": [
+      {
+        "error": "recovery.checksum",
+        "name": "one symbol changed",
+        "text": "lnbrc1kjesy7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxgpze0"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "one symbol missing",
+        "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxgpze"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "another prefix",
+        "text": "lnrk1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxgpze0"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "a symbol outside the alphabet",
+        "text": "lnbrc1kjesx7u0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxgpze0"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "padding bit set",
+        "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxhpze0"
+      },
+      {
+        "error": "recovery.zero_key",
+        "name": "all-zero key",
+        "text": "lnbrc1-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-btt0"
+      }
+    ],
+    "text": "lnbrc1-kjes-x7x0-m6ha-7955-mtkt-hada-nepa-vbnf-p2rv-5cxm-ppvb-fe5s-qaxg-pze0",
+    "variants": [
+      {
+        "name": "as printed",
+        "text": "lnbrc1-kjes-x7x0-m6ha-7955-mtkt-hada-nepa-vbnf-p2rv-5cxm-ppvb-fe5s-qaxg-pze0"
+      },
+      {
+        "name": "upper case",
+        "text": "LNBRC1-KJES-X7X0-M6HA-7955-MTKT-HADA-NEPA-VBNF-P2RV-5CXM-PPVB-FE5S-QAXG-PZE0"
+      },
+      {
+        "name": "spaces for hyphens",
+        "text": "lnbrc1 kjes x7x0 m6ha 7955 mtkt hada nepa vbnf p2rv 5cxm ppvb fe5s qaxg pze0"
+      },
+      {
+        "name": "no separators",
+        "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxgpze0"
+      },
+      {
+        "name": "o for 0 and l for 1",
+        "text": "lnbrc1-kjes-x7xo-m6ha-7955-mtkt-hada-nepa-vbnf-p2rv-5cxm-ppvb-fe5s-qaxg-pzeo"
+      }
+    ]
+  },
+  "root_key_hex": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf",
+  "root_wrappers": [
+    {
+      "aad_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf00000010c0c1c2c3c4c546c788c9cacbcccdcecf0000000664657669636500000010d0d1d2d3d4d546d798d9dadbdcdddedf000000080000000000000005",
+      "aad_length": 116,
+      "aad_with_next_epoch_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf00000010c0c1c2c3c4c546c788c9cacbcccdcecf0000000664657669636500000010d0d1d2d3d4d546d798d9dadbdcdddedf000000080000000000000006",
+      "ciphertext_hex": "dcb34c9fcdc79f5d36eb4825db97f29b11f756fa1533ffffe726af66253ff790b450c5b84261c46be33eeab4356918ba",
+      "encapsulated_key_hex": "0450356a9308383393af52b7d13c31cf97df7d79e86f0fff362fc8bcbc844c33248f7530d7898e5624243218140f3b6d366b607bfcdfa28319134f6feab8836c18",
+      "hpke_randomness_hex": "c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0",
+      "kind": "device",
+      "recipient_id": "c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf",
+      "slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf",
+      "storage_key_epoch": 5
+    },
+    {
+      "aad_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf000000000000000a70617373706872617365000000105a5b5c5d5e5f4061a263646566676869000000080000000000000005",
+      "aad_length": 104,
+      "aad_with_next_epoch_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf000000000000000a70617373706872617365000000105a5b5c5d5e5f4061a263646566676869000000080000000000000006",
+      "ciphertext_hex": "8867b34a9a33a9c7812139b20a117692169f358b6450334736bded9a4c1ac0113e71b41aea402577bc2fc041a8a1d7d6",
+      "encapsulated_key_hex": "04f2b7b56254cdd00173b3d5a05f5d0eb9d8a6dd0df0a25f993c5bee56539e0d486b0e6011288ca4000ffa44df7c881f34599c580408121f0b001bf8348dadcf3e",
+      "hpke_randomness_hex": "e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff00",
+      "kind": "passphrase",
+      "recipient_id": "c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf",
+      "slot_id": "5a5b5c5d-5e5f-4061-a263-646566676869",
+      "storage_key_epoch": 5
+    },
+    {
+      "aad_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf00000000000000087265636f76657279000000107a7b7c7d7e7f40818283848586878889000000080000000000000005",
+      "aad_length": 102,
+      "aad_with_next_epoch_hex": "000000164c4e2d524f4f542d575241505045522d4141442d7631000000040000000200000010b0b1b2b3b4b546b7b8b9babbbcbdbebf00000000000000087265636f76657279000000107a7b7c7d7e7f40818283848586878889000000080000000000000006",
+      "ciphertext_hex": "d0ebc7a9730563fefe918ef6920ff7a67849e749541f07a243779d6eeee73fc7307e433bf8ae76b8180316a80183aa6c",
+      "encapsulated_key_hex": "04e3da718b2efbffd3090f42975151c18429c8071f14918336d1c92805fd8b2fbf323fd6144b2a3f9b49288635094aa06d7e4570007fcc7f1f9b238ca198a2d5e1",
+      "hpke_randomness_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "kind": "recovery",
+      "recipient_id": "c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf",
+      "slot_id": "7a7b7c7d-7e7f-4081-8283-848586878889",
+      "storage_key_epoch": 5
+    }
+  ],
+  "slots": [
+    {
+      "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+      "credential_hex": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "info_hex": "000000146c6e2d726f6f742d736c6f742d736565642d76310000000664657669636500000010d0d1d2d3d4d546d798d9dadbdcdddedf",
+      "kind": "device",
+      "name": "device slot",
+      "private_key_hex": "633ce9f8bcbdeaa7c2e87ab0ca20a55bfe0b64b4687b96b238ced34f5760c1b4",
+      "public_key_hex": "046a33605846928deb91e33f072236696461c547970355a56b0f3532784528019d4eb93933cf18dd56de79115e9d609b39e7c8c2533ce7ea9cb854aed15b0a9e36",
+      "salt_hex": "513616d620d516436e6fc91dd65d608c3bee070bdc7c0f6129bce45807cdfe6f",
+      "seed_hex": "393ad8f8112ba408a24fcd24e14978c10c3098e1202636c2c665b6625658b428",
+      "slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf"
+    },
+    {
+      "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+      "credential_hex": "9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babb",
+      "info_hex": "000000146c6e2d726f6f742d736c6f742d736565642d7631000000087265636f76657279000000107a7b7c7d7e7f40818283848586878889",
+      "kind": "recovery",
+      "name": "recovery slot",
+      "private_key_hex": "0e1e96e5d3b3ef05851ff56cca0ae8a4440488f2b53ca6429aa4c158abdb4a68",
+      "public_key_hex": "04b032af1c7681f0747f277a8e14bc6f517f95500200ce3ad6416c5a6f70c38b8a5290b7693569b0cfeb33776e5f4ad4c2f7d6e2fede1530f052589bb4c8925d41",
+      "salt_hex": "513616d620d516436e6fc91dd65d608c3bee070bdc7c0f6129bce45807cdfe6f",
+      "seed_hex": "b89336d76c9d16c1aa8a436ed042ebe917079afa7cbfdf60d40da610107fd4ae",
+      "slot_id": "7a7b7c7d-7e7f-4081-8283-848586878889"
+    }
+  ],
+  "storage_keys": [
+    {
+      "key_hex": "50fbc96e84471a95495b72e2a51fc3f2c74d6c054965d5a7a7ce42947bc48fc6",
+      "storage_key_epoch": 5
+    },
+    {
+      "key_hex": "5f2fcd44f9b443a3cffa012eec6ab61952567aaedc64f7d924bfa09ff7b7fb7a",
+      "storage_key_epoch": 6
+    }
+  ]
+}

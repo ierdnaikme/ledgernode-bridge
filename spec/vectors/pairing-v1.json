@@ -1,0 +1,263 @@
+{
+  "answer": {
+    "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"dLeIM-s1WQ6FA89GQyz44UQ8fXY7WYvKXMWcMIpS6YU0xYKNj9X88Asq3qzvicNSZ_c-WbgUx4ToiTD-1heDCw\"}",
+    "inner": "{\"bank_key\":\"i7BOHBuD3d8xH1vN33xQ7ePAgC9H7HluKhMc9BKY2fM\",\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"enrollment_ciphertext\":\"GNjRSh0UwIimoFfLJpPTiEq1uKx4CBRKX9e10JuFjxpvLk1o2xmgiHXOn8D1zBQggSyDYs-SQLs-ZXrx2ZIXzg36J36SWX99WzExUY_C6Po3FLZJQ94gBC9fThrtZWGy\",\"enrollment_encapsulated_key\":\"BOPacYsu-__TCQ9Cl1FRwYQpyAcfFJGDNtHJKAX9iy-_Mj_WFEsqP5tJKIY1CUqgbX5FcAB_zH8fmyOMoZii1eE\",\"kind\":\"pair_answer\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"request_sha256\":\"uWnc7DEdj6Rdrl-F04pvq17jh7UGXfINtOZqnV7m_rA\",\"storage_key_epoch\":5,\"token\":\"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8\",\"unlock_slot_id\":\"d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf\",\"v\":1}",
+    "rejections": [
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"MJED4GP-miK8omrFBBgaFzIul4LjbMxuH25TFuhe4Ajw8SZ8lwkLJH_9wo_Wu8HicRLOzYNZxISZcr8g192WCg\"}",
+        "error": "signed.bad_signature",
+        "name": "signed by another key (a false Bridge, or one moved without its identity volume)"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"dLeIM-s0WQ6FA89GQyz44UQ8fXY7WYvKXMWcMIpS6YU0xYKNj9X88Asq3qzvicNSZ_c-WbgUx4ToiTD-1heDCw\"}",
+        "error": "signed.bad_signature",
+        "name": "one bit of the signature changed"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVWSlRWRlZXVjFoWldsdGNYVjVmWUdGaVkyUmxabWRvYVdwcmJHMXViM0EiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"dLeIM-s1WQ6FA89GQyz44UQ8fXY7WYvKXMWcMIpS6YU0xYKNj9X88Asq3qzvicNSZ_c-WbgUx4ToiTD-1heDCw\"}",
+        "error": "signed.bad_signature",
+        "name": "body changed, signature kept"
+      },
+      {
+        "envelope": "{\"bank_key\":\"i7BOHBuD3d8xH1vN33xQ7ePAgC9H7HluKhMc9BKY2fM\",\"connector_id\":\"b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf\",\"enrollment_ciphertext\":\"GNjRSh0UwIimoFfLJpPTiEq1uKx4CBRKX9e10JuFjxpvLk1o2xmgiHXOn8D1zBQggSyDYs-SQLs-ZXrx2ZIXzg36J36SWX99WzExUY_C6Po3FLZJQ94gBC9fThrtZWGy\",\"enrollment_encapsulated_key\":\"BOPacYsu-__TCQ9Cl1FRwYQpyAcfFJGDNtHJKAX9iy-_Mj_WFEsqP5tJKIY1CUqgbX5FcAB_zH8fmyOMoZii1eE\",\"kind\":\"pair_answer\",\"recipient_id\":\"c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf\",\"request_sha256\":\"uWnc7DEdj6Rdrl-F04pvq17jh7UGXfINtOZqnV7m_rA\",\"storage_key_epoch\":5,\"token\":\"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8\",\"unlock_slot_id\":\"d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf\",\"v\":1}",
+        "error": "signed.malformed",
+        "name": "the inner document alone, unsigned"
+      },
+      {
+        "envelope": "{\"body\":\"eyJjaGFsbGVuZ2UiOiJlMzAiLCJraW5kIjoiY2hhbGxlbmdlIiwidiI6MX0\",\"signature\":\"GQCJv2y_rXPeuHP12baOWTXo4SuiX5aMPLM1AREvw8X8fZ1XDwwzRP5N-j7Hb34xBUbAa8wHfuAzEYJMVelkBQ\"}",
+        "error": "signed.wrong_kind",
+        "name": "a challenge answer offered as a pairing answer"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoiUkJOdm8xV3paNG9SUnEwVzktaGtucFQ3VDhJZjUzNkRFTUJnOWh5cV80byIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"p3vLjWsQVB3dGPULzfOWbAhPPdvT-_JGmOgZqbEdpZn1Z7ssN3n7eSn5QDn3EKi8X4d37ifRvFHUh1m2zrkRAg\"}",
+        "error": "answer.request_mismatch",
+        "name": "answer to another request"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmJMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"eTuKBF2GgP6AuDKEgwrfwRc1aURogNsyLF7YiZ4j7X7Z7P7cDLPY1q3tH8k1G7rnbb_KvkDX0LPEI0PAKTLtBQ\"}",
+        "error": "answer.enrollment_invalid",
+        "name": "enrollment changed and signed again"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo1LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRiZyIsInVubG9ja19zbG90X2lkIjoiZDBkMWQyZDMtZDRkNS00NmQ3LTk4ZDktZGFkYmRjZGRkZWRmIiwidiI6MX0\",\"signature\":\"K5DhRn7YSf5ioXxt9mDbQljf3LTxMx2KWdhA2jLH93qGL9llNRz1N55hwctxG444E9AShkxuwc4TDI8hBRkxBg\"}",
+        "error": "answer.malformed",
+        "name": "token of 31 bytes"
+      },
+      {
+        "envelope": "{\"body\":\"eyJiYW5rX2tleSI6Imk3Qk9IQnVEM2Q4eEgxdk4zM3hRN2VQQWdDOUg3SGx1S2hNYzlCS1kyZk0iLCJjb25uZWN0b3JfaWQiOiJiMGIxYjJiMy1iNGI1LTQ2YjctYjhiOS1iYWJiYmNiZGJlYmYiLCJlbnJvbGxtZW50X2NpcGhlcnRleHQiOiJHTmpSU2gwVXdJaW1vRmZMSnBQVGlFcTF1S3g0Q0JSS1g5ZTEwSnVGanhwdkxrMW8yeG1naUhYT244RDF6QlFnZ1N5RFlzLVNRTHMtWlhyeDJaSVh6ZzM2SjM2U1dYOTlXekV4VVlfQzZQbzNGTFpKUTk0Z0JDOWZUaHJ0WldHeSIsImVucm9sbG1lbnRfZW5jYXBzdWxhdGVkX2tleSI6IkJPUGFjWXN1LV9fVENROUNsMUZSd1lRcHlBY2ZGSkdETnRISktBWDlpeS1fTWpfV0ZFc3FQNXRKS0lZMUNVcWdiWDVGY0FCX3pIOGZteU9Nb1ppaTFlRSIsImtpbmQiOiJwYWlyX2Fuc3dlciIsInJlY2lwaWVudF9pZCI6ImMwYzFjMmMzLWM0YzUtNDZjNy04OGM5LWNhY2JjY2NkY2VjZiIsInJlcXVlc3Rfc2hhMjU2IjoidVduYzdERWRqNlJkcmwtRjA0cHZxMTdqaDdVR1hmSU50T1pxblY3bV9yQSIsInN0b3JhZ2Vfa2V5X2Vwb2NoIjo2LCJ0b2tlbiI6IlVGRlNVMVJWVmxkWVdWcGJYRjFlWDJCaFltTmtaV1puYUdscWEyeHRibTgiLCJ1bmxvY2tfc2xvdF9pZCI6ImQwZDFkMmQzLWQ0ZDUtNDZkNy05OGQ5LWRhZGJkY2RkZGVkZiIsInYiOjF9\",\"signature\":\"ki4S78NVbQ9dZM_CrBadKuMgfpgqqycztvh1d1-r1KXEpXqalCHsfsIC9PuJh7meuTX6G13VpZwZWYD3vUUKCg\"}",
+        "error": "answer.enrollment_invalid",
+        "name": "epoch changed, so the enrollment AAD differs"
+      }
+    ],
+    "signed_hex": "4c4e4252494447452d5349474e45442d76317b2262616e6b5f6b6579223a226937424f48427544336438784831764e33337851376550416743394837486c754b684d6339424b5932664d222c22636f6e6e6563746f725f6964223a2262306231623262332d623462352d343662372d623862392d626162626263626462656266222c22656e726f6c6c6d656e745f63697068657274657874223a22474e6a52536830557749696d6f46664c4a70505469457131754b78344342524b58396531304a75466a7870764c6b316f32786d676948584f6e3844317a4251676753794459732d53514c732d5a587278325a49587a6733364a33365357583939577a457855595f4336506f33464c5a4a5139346742433966546872745a574779222c22656e726f6c6c6d656e745f656e63617073756c617465645f6b6579223a22424f5061635973752d5f5f54435139436c3146527759517079416366464a47444e74484a4b41583969792d5f4d6a5f57464573715035744a4b49593143557167625835466341425f7a4838666d794f4d6f5a6969316545222c226b696e64223a22706169725f616e73776572222c22726563697069656e745f6964223a2263306331633263332d633463352d343663372d383863392d636163626363636463656366222c22726571756573745f736861323536223a2275576e63374445646a365264726c2d46303470767131376a683755475866494e744f5a716e56376d5f7241222c2273746f726167655f6b65795f65706f6368223a352c22746f6b656e223a225546465355315256566c6459575670625846316558324268596d4e6b5a575a6e61476c7161327874626d38222c22756e6c6f636b5f736c6f745f6964223a2264306431643264332d643464352d343664372d393864392d646164626463646464656466222c2276223a317d"
+  },
+  "complete": {
+    "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+    "body_sha256": "uWnc7DEdj6Rdrl-F04pvq17jh7UGXfINtOZqnV7m_rA",
+    "rejections": [
+      {
+        "body": "{\"confirmation_mac\":\"b1Cod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "pairing_refused",
+        "name": "one bit of the MAC changed"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BM_xOTtRhTjvTORyNcYG6998OHZc62YtIgQ3dHg9xxRxhLL5TfBTc2Fx54tq2W2i_Dkz0qOBxlg3La3UShthiYE\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "pairing_refused",
+        "name": "another recipient key under the same MAC"
+      },
+      {
+        "body": "{\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1},\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\"}",
+        "error": "invalid_request",
+        "name": "members in another order"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "invalid_request",
+        "name": "MAC of 31 bytes"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"ln-pair\",\"v\":1}}",
+        "error": "invalid_request",
+        "name": "another protocol"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"A0A1A2A3-A4A5-46A7-A8A9-AAABACADAEAF\",\"phone_recipient_public_key\":\"BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "invalid_request",
+        "name": "installation id in upper case"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0A\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "invalid_request",
+        "name": "recipient key off the curve"
+      },
+      {
+        "body": "{\"confirmation_mac\":\"blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk\",\"phone\":{\"installation_id\":\"a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf\",\"phone_recipient_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"phone_signing_public_key\":\"BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo\",\"protocol\":\"lnbridge-pair\",\"v\":1}}",
+        "error": "invalid_request",
+        "name": "the same key twice"
+      }
+    ]
+  },
+  "confirmation": {
+    "canonical_phone_hex": "00000001310000000d6c6e6272696467652d706169720000002461306131613261332d613461352d343661372d613861392d61616162616361646165616600000057424c2d58304f34595a7172472d41676d363633454c7a32423462613438706a31302d766e5643743874494f6e336f3855336436616f75646c7375594f7a6d44506f6243566144715062324b7669367a7566303336474f6f0000005742424e514d346c4462446a4979786f3446576e584c637342757a755a30515859485f766244696f5639786f4e73565f4331733463726a383035623868613673686f4567715a3038784e794f30323642325f493442795a49",
+    "canonical_qr_hex": "00000001310000000d6c6e6272696467652d706169720000001d68747470733a2f2f6272696467652e6578616d706c652e74732e6e65740000002b6433626f634c6b7a56504b67736b776a38714e73784f674f496a495977626c354a76335147446c714b3573",
+    "confirmation_mac": "blCod9PxSXE0YR6sFL6E1T4NiHeLyybLGJr3vtYo_Sk",
+    "mac_input_hex": "4c4e4252494447452d504149522d434f4e4649524d2d76310000006600000001310000000d6c6e6272696467652d706169720000001d68747470733a2f2f6272696467652e6578616d706c652e74732e6e65740000002b6433626f634c6b7a56504b67736b776a38714e73784f674f496a495977626c354a76335147446c714b3573000000f400000001310000000d6c6e6272696467652d706169720000002461306131613261332d613461352d343661372d613861392d61616162616361646165616600000057424c2d58304f34595a7172472d41676d363633454c7a32423462613438706a31302d766e5643743874494f6e336f3855336436616f75646c7375594f7a6d44506f6243566144715062324b7669367a7566303336474f6f0000005742424e514d346c4462446a4979786f3446576e584c637342757a755a30515859485f766244696f5639786f4e73565f4331733463726a383035623868613673686f4567715a3038784e794f30323642325f493442795a49"
+  },
+  "enrollment": {
+    "aad_hex": "4c4e504149522d554e4c4f434b2d454e524f4c4c4d454e542d4141442d7631b0b1b2b3b4b546b7b8b9babbbcbdbebfc0c1c2c3c4c546c788c9cacbcccdcecfd0d1d2d3d4d546d798d9dadbdcdddedf4010759ea4331f4ccaacd00dcdf705ce85bd9f40cf912b701ce7c2a61c19b4010000000000000005",
+    "ciphertext": "GNjRSh0UwIimoFfLJpPTiEq1uKx4CBRKX9e10JuFjxpvLk1o2xmgiHXOn8D1zBQggSyDYs-SQLs-ZXrx2ZIXzg36J36SWX99WzExUY_C6Po3FLZJQ94gBC9fThrtZWGy",
+    "encapsulated_key": "BOPacYsu-__TCQ9Cl1FRwYQpyAcfFJGDNtHJKAX9iy-_Mj_WFEsqP5tJKIY1CUqgbX5FcAB_zH8fmyOMoZii1eE",
+    "plaintext": "{\"v\":1,\"device_unlock_credential\":\"4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8\"}",
+    "recipient_key_id": "QBB1nqQzH0zKrNANzfcFzoW9n0DPkStwHOfCphwZtAE"
+  },
+  "format": "lnbridge-pairing-vectors-v1",
+  "inputs": {
+    "bank_public_key": "i7BOHBuD3d8xH1vN33xQ7ePAgC9H7HluKhMc9BKY2fM",
+    "bank_seed_hex": "303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f",
+    "bridge_public_key": "d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s",
+    "bridge_seed_hex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+    "connector_id": "b0b1b2b3-b4b5-46b7-b8b9-babbbcbdbebf",
+    "device_token": "UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8",
+    "device_unlock_credential": "4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8",
+    "enrollment_hpke_randomness_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "installation_id": "a0a1a2a3-a4a5-46a7-a8a9-aaabacadaeaf",
+    "origin": "https://bridge.example.ts.net",
+    "other_seed_hex": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7",
+    "pairing_secret": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8",
+    "phone_recipient_private_hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+    "phone_recipient_public_key": "BBNQM4lDbDjIyxo4FWnXLcsBuzuZ0QXYH_vbDioV9xoNsV_C1s4crj805b8ha6shoEgqZ08xNyO026B2_I4ByZI",
+    "phone_signing_private_hex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "phone_signing_public_key": "BL-X0O4YZqrG-Agm663ELz2B4ba48pj10-vnVCt8tIOn3o8U3d6aoudlsuYOzmDPobCVaDqPb2Kvi6zuf036GOo",
+    "recipient_id": "c0c1c2c3-c4c5-46c7-88c9-cacbcccdcecf",
+    "storage_key_epoch": 5,
+    "unlock_slot_id": "d0d1d2d3-d4d5-46d7-98d9-dadbdcdddedf"
+  },
+  "note": "Test vectors for the LedgerNode Bridge protocol. Every key, secret and identifier here is a public test value: never use one outside tests. Byte strings are given as base64url (as on the wire) or hex (with a _hex suffix); an implementation reproduces the hex, the JSON copies are for reading.",
+  "qr": {
+    "length": 197,
+    "longest_origin": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccc.com",
+    "longest_text_length": 331,
+    "paste_variants": [
+      {
+        "name": "as printed",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "name": "three lines, as a terminal wraps it",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://br\nidge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdX\r\nl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "name": "leading and trailing white space",
+        "text": "  \t{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}\n\n"
+      }
+    ],
+    "rejections": [
+      {
+        "error": "pair.too_long",
+        "name": "longer than 331 bytes",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccc.coma\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "members in another order",
+        "text": "{\"origin\":\"https://bridge.example.ts.net\",\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "a member too many",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1,\"x\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "a member missing",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"v\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "a member twice",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1,\"v\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "trailing data",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}{}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "an escaped character",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https:\\///bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.malformed",
+        "name": "not ASCII",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://brïdge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.unsupported",
+        "name": "version 2",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":2}"
+      },
+      {
+        "error": "pair.unsupported",
+        "name": "version as text",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":\"1\"}"
+      },
+      {
+        "error": "pair.unsupported",
+        "name": "another protocol",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"ln-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_bridge_key",
+        "name": "bridge key of 31 bytes",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqKw\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_bridge_key",
+        "name": "bridge key with a character of standard base64",
+        "text": "{\"bridge_key\":\"+3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_bridge_key",
+        "name": "bridge key with padding",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s=\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_origin",
+        "name": "plain http",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"http://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_origin",
+        "name": "a port",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net:443\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_origin",
+        "name": "a trailing slash",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net/\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_origin",
+        "name": "upper case",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://Bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_origin",
+        "name": "no dot",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_secret",
+        "name": "secret of 33 bytes",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8B\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      },
+      {
+        "error": "pair.bad_secret",
+        "name": "secret all zero",
+        "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+      }
+    ],
+    "text": "{\"bridge_key\":\"d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s\",\"origin\":\"https://bridge.example.ts.net\",\"pairing_secret\":\"QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8\",\"protocol\":\"lnbridge-pair\",\"v\":1}"
+  }
+}
