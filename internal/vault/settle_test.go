@@ -49,6 +49,7 @@ func pairTestPhone(t *testing.T, s *Session) (wire.UUID, []byte) {
 	slot, cred := slotFor(t, s, unlock.KindDevice, recipient)
 	signing, _ := wire.DeriveP256(random(t, 32))
 	recipientKey, _ := wire.DeriveP256(random(t, 32))
+	delivery := wire.NewUUID()
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -59,7 +60,9 @@ func pairTestPhone(t *testing.T, s *Session) (wire.UUID, []byte) {
           recipient_key, recipient_key_id, paired_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, 0)`,
 			[]any{recipient.Bytes(), slot.ID.Bytes(), wire.NewUUID().Bytes(), random(t, 32), signing, recipientKey, random(t, 32)}},
 		{`INSERT INTO deliveries(delivery_id, recipient_id, state, created_at, batch_count, from_revision, to_revision)
-          VALUES (?, ?, 'open', 0, 1, 0, 1)`, []any{wire.NewUUID().Bytes(), recipient.Bytes()}},
+          VALUES (?, ?, 'open', 0, 1, 0, 1)`, []any{delivery.Bytes(), recipient.Bytes()}},
+		{`INSERT INTO batches(export_id, delivery_id, number, size, sha256, row_count, first_revision, last_revision)
+          VALUES (?, ?, 1, 300, ?, 1, 1, 1)`, []any{wire.NewUUID().Bytes(), delivery.Bytes(), random(t, 32)}},
 		{`INSERT INTO pairing_outbox(recipient_id, manifest_version, watermark) VALUES (?, 1, 0)`, []any{recipient.Bytes()}},
 	} {
 		if _, err := s.DB().ExecContext(ctx, q.sql, q.args...); err != nil {

@@ -75,6 +75,51 @@ func (r Root) BatchPath(recipientID, exportID wire.UUID) string {
 	return filepath.Join(r.OutboxDir(recipientID), exportID.String()+".lnx")
 }
 
+// Stored statement file extensions.
+const (
+	ackExt    = ".ack"
+	rejectExt = ".reject"
+)
+
+// StatementPath is a stored acknowledgement, /data/outbox/<recipient_id>/<export_id>.ack, or a
+// stored reject, <export_id>.reject.
+func (r Root) StatementPath(recipientID, exportID wire.UUID, reject bool) string {
+	ext := ackExt
+	if reject {
+		ext = rejectExt
+	}
+	return filepath.Join(r.OutboxDir(recipientID), exportID.String()+ext)
+}
+
+// ParseStatementName reads a stored statement's file name; ok is false for any other name.
+func ParseStatementName(name string) (exportID wire.UUID, reject, ok bool) {
+	base, found := strings.CutSuffix(name, ackExt)
+	if !found {
+		if base, found = strings.CutSuffix(name, rejectExt); !found {
+			return wire.UUID{}, false, false
+		}
+		reject = true
+	}
+	id, err := wire.ParseUUID(base)
+	if err != nil || id.String() != base {
+		return wire.UUID{}, false, false
+	}
+	return id, reject, true
+}
+
+// ParseBatchName reads a batch file's name; ok is false for any other name.
+func ParseBatchName(name string) (exportID wire.UUID, ok bool) {
+	base, found := strings.CutSuffix(name, ".lnx")
+	if !found {
+		return wire.UUID{}, false
+	}
+	id, err := wire.ParseUUID(base)
+	if err != nil || id.String() != base {
+		return wire.UUID{}, false
+	}
+	return id, true
+}
+
 // JobsDir holds front's job records.
 func (r Root) JobsDir() string { return filepath.Join(r.Data, "jobs") }
 

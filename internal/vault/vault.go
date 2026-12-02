@@ -275,8 +275,8 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time
 // RotateError is why the rotation this open owed could not finish, or nil.
 func (s *Session) RotateError() error { return s.rotateErr }
 
-// settle applies the markers to the database, deletes the revoked pairings' outboxes, and then repairs
-// the gate. Markers go into the database before the gate is written.
+// settle applies the markers to the database, deletes the revoked pairings' outboxes, repairs the
+// gate, and applies the stored statements. Markers go into the database before the gate is written.
 func (s *Session) settle(ctx context.Context, now time.Time) error {
 	revoked, err := s.applyMarkers(ctx, now)
 	if err != nil {
@@ -287,7 +287,11 @@ func (s *Session) settle(ctx context.Context, now time.Time) error {
 			return err
 		}
 	}
-	return s.repairGate(ctx)
+	if err := s.repairGate(ctx); err != nil {
+		return err
+	}
+	_, err = s.applyStatements(ctx, now)
+	return err
 }
 
 // openRoot unwraps the root with the slot the credential is for, and names that slot.
