@@ -13,7 +13,7 @@ import (
 
 // applyMarkers puts every revoke marker into the database in one transaction (spec/storage.md,
 // section 4): the pairing, its token and its device slot go, the pairing is recorded as revoked, its
-// deliveries end void, and a rotation is owed. It returns every pairing with a marker, so the caller
+// open delivery ends void (a building one is deleted), and a rotation is owed. It returns every pairing with a marker, so the caller
 // deletes their outboxes after the commit. A marker for a pairing the database doesn't hold changes
 // nothing in it.
 func (s *Session) applyMarkers(ctx context.Context, now time.Time) ([]wire.UUID, error) {
@@ -55,14 +55,19 @@ func (s *Session) applyMarkers(ctx context.Context, now time.Time) ([]wire.UUID,
 		if gone == 0 && slotsGone == 0 {
 			continue
 		}
+		// An open delivery ends void; a building one, which a killed build left, has no batches and
+		// is deleted.
 		for _, q := range []string{
 			`INSERT OR IGNORE INTO revoked_pairings(recipient_id, revoked_at) VALUES (?, ?)`,
 			`UPDATE deliveries SET state = 'void', ended_at = max(created_at, ?2)
-             WHERE recipient_id = ?1 AND state IN ('building', 'open')`,
+             WHERE recipient_id = ?1 AND state = 'open'`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, r, at); err != nil {
 				return nil, fmt.Errorf("vault: record a revoked pairing: %w", err)
 			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM deliveries WHERE recipient_id = ? AND state = 'building'`, r); err != nil {
+			return nil, fmt.Errorf("vault: remove a revoked pairing's building delivery: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM pairing_outbox WHERE recipient_id = ?`, r); err != nil {
 			return nil, fmt.Errorf("vault: remove a revoked pairing's outbox: %w", err)

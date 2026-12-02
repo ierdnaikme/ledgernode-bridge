@@ -201,6 +201,42 @@ func TestGateListingUnstoredSlotIsRepaired(t *testing.T) {
 	}
 }
 
+// A killed build leaves a building delivery, which has no batches and can't be void. A marker then
+// deletes it, and the open goes on.
+func TestMarkerWithABuildingDelivery(t *testing.T) {
+	root := setup(t)
+	s, err := open(t, root, testPassphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipient, _ := pairTestPhone(t, s)
+	if _, err := s.DB().ExecContext(context.Background(), `UPDATE deliveries SET state = 'building', batch_count = 0`); err != nil {
+		t.Fatal(err)
+	}
+	if count(t, s, `SELECT count(*) FROM deliveries WHERE state = 'building'`) != 1 {
+		t.Fatal("control: no building delivery")
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := markers.Write(root, s.ConnectorID(), recipient); err != nil {
+		t.Fatal(err)
+	}
+	s, err = open(t, root, testPassphrase)
+	if err != nil {
+		t.Fatalf("open after a marker: %v", err)
+	}
+	if n := count(t, s, `SELECT count(*) FROM deliveries`); n != 0 {
+		t.Fatalf("%d deliveries remain", n)
+	}
+	if n := count(t, s, `SELECT count(*) FROM pairing`); n != 0 {
+		t.Fatal("the pairing remains")
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRestoreWithoutMarkersDirRevokesNothing(t *testing.T) {
 	ctx := context.Background()
 	root := setup(t)
