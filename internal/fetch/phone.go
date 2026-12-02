@@ -45,6 +45,8 @@ type PhoneOutcome struct {
 	// Incomplete reports that eligible work remains: the batch limit, the deadline, or a scoped
 	// failure left a connection unvisited or unfinished.
 	Incomplete bool
+	// Stopped reports that a guard stopped the pass (ErrStopped); no connection was visited after.
+	Stopped bool
 }
 
 // PhoneFetch runs one bounded, phone-authorized pass.
@@ -56,6 +58,7 @@ type PhoneOutcome struct {
 func (s *Service) PhoneFetch(ctx context.Context, deadline time.Time) (PhoneOutcome, error) {
 	s.running.Lock()
 	defer s.running.Unlock()
+	s.stopped = false
 
 	eligible, err := s.eligibleConnections(ctx)
 	if err != nil {
@@ -86,6 +89,15 @@ func (s *Service) PhoneFetch(ctx context.Context, deadline time.Time) (PhoneOutc
 		}
 		share := connectionShare(len(selected)-index, phaseEnd.Sub(now))
 		result, err := s.runPhoneConnection(ctx, connectionID, share)
+		if s.stopped {
+			outcome.Stopped = true
+			outcome.Incomplete = true
+			if err == nil {
+				outcome.Results = append(outcome.Results, result)
+			}
+
+			return outcome, nil
+		}
 		switch {
 		case errors.Is(err, ErrRateLimited):
 			outcome.RateLimited++

@@ -50,6 +50,10 @@ func (s *Service) fetchBalance(ctx context.Context, target accountTarget, run *b
 	if source == nil {
 		return false
 	}
+	if s.guard(ctx, s.beforeContact) != nil {
+		run.stopped = true
+		return true
+	}
 	balance, err := source.Balances(ctx, target.uid, target.currency)
 	if err == nil && balance != nil {
 		err = s.storeBalance(ctx, target, *balance, now)

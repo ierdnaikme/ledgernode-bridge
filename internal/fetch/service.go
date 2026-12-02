@@ -77,17 +77,27 @@ type Config struct {
 	Logger securitylog.Logger
 	// Jitter spreads scheduled fetches so they do not all land on the same minute.
 	Jitter time.Duration
+	// BeforeContact runs before every bank contact and BeforeCommit before every commit of fetched
+	// rows. An error from either stops the fetch: no contact or commit follows (see ErrStopped).
+	// BeforeCommit runs inside the fetch's transaction, which holds the database's one connection,
+	// so it must not use the database.
+	BeforeContact func(context.Context) error
+	BeforeCommit  func(context.Context) error
 }
 
 // Service runs bank fetches and owns the fetch watermark, schedule, and attempt history.
 type Service struct {
-	database   *sql.DB
-	source     TransactionSource
-	gocardless GoCardlessSource
-	now        func() time.Time
-	random     io.Reader
-	jitter     time.Duration
-	logger     securitylog.Logger
+	database      *sql.DB
+	source        TransactionSource
+	gocardless    GoCardlessSource
+	now           func() time.Time
+	random        io.Reader
+	jitter        time.Duration
+	logger        securitylog.Logger
+	beforeContact func(context.Context) error
+	beforeCommit  func(context.Context) error
+	// stopped is set when a guard stopped the fetch; PhoneFetch reads it. Guarded by running.
+	stopped bool
 	// running serializes fetches: the state database has a single writer and a bank connection
 	// must never be fetched twice concurrently.
 	running sync.Mutex
@@ -115,6 +125,9 @@ func NewService(database *sql.DB, source TransactionSource, config Config) *Serv
 		random:     config.Random,
 		jitter:     config.Jitter,
 		logger:     securitylog.OrDiscard(config.Logger),
+
+		beforeContact: config.BeforeContact,
+		beforeCommit:  config.BeforeCommit,
 	}
 }
 

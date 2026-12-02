@@ -226,6 +226,9 @@ func (s *Service) storeAccount(
 			return upsertCounts{}, fmt.Errorf("advance fetch watermark: %w", err)
 		}
 	}
+	if err := s.guard(ctx, s.beforeCommit); err != nil {
+		return upsertCounts{}, err
+	}
 	if err := transaction.Commit(); err != nil {
 		return upsertCounts{}, fmt.Errorf("commit transaction store: %w", err)
 	}

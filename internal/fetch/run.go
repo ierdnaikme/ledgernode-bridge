@@ -59,6 +59,7 @@ func (s *Service) Fetch(ctx context.Context, connectionID string, manual bool) (
 		return Result{}, ErrFetchInProgress
 	}
 	defer s.running.Unlock()
+	s.stopped = false
 
 	return s.fetchLocked(ctx, identifier, trigger)
 }
@@ -92,6 +93,9 @@ func (s *Service) fetchLocked(ctx context.Context, connectionID [16]byte, trigge
 		return s.finishAttempt(ctx, attemptID, connectionID, session, result, "internal", schedule)
 	}
 	if len(targets) > 0 {
+		if err := s.guard(ctx, s.beforeContact); err != nil {
+			return s.finishAttempt(ctx, attemptID, connectionID, session, result, "internal", schedule)
+		}
 		// The durable marker goes down immediately before the first outbound request, so the rolling
 		// cap counts bank access rather than intent.
 		if err := s.markProviderContact(ctx, attemptID, now); err != nil {
@@ -134,7 +138,8 @@ func (s *Service) fetchLocked(ctx context.Context, connectionID [16]byte, trigge
 // connectionLevelFailure reports whether the failure will repeat for every remaining account, so
 // the fetch stops instead of hammering the provider with calls that cannot succeed.
 func connectionLevelFailure(err error) bool {
-	return errors.Is(err, ErrConnectionDisconnected) ||
+	return errors.Is(err, ErrStopped) ||
+		errors.Is(err, ErrConnectionDisconnected) ||
 		errors.Is(err, eb.ErrNotConfigured) ||
 		errors.Is(err, eb.ErrInvalidCredential) ||
 		errors.Is(err, eb.ErrConsentExpired) ||
@@ -166,6 +171,9 @@ func (s *Service) fetchAccount(
 	balances *balanceRun,
 ) (accountResult, error) {
 	from, to := window(target.watermark, schedule, now)
+	if err := s.guard(ctx, s.beforeContact); err != nil {
+		return accountResult{}, err
+	}
 	rows, err := s.retrieve(ctx, target, from, to)
 	if err != nil {
 		return accountResult{}, err

@@ -100,7 +100,7 @@ func (s *Session) rotate(ctx context.Context, change Change, now time.Time) erro
 	if change.RecoveryKey != nil && (change.RemoveRecovery || len(change.RecoveryKey) != unlock.RootSize || wire.IsZero(change.RecoveryKey)) {
 		return unlock.ErrSlotInput
 	}
-	if err := s.checkRoom(); err != nil {
+	if err := s.checkRoom(RotationSlack); err != nil {
 		return err
 	}
 	connectorID := s.ConnectorID()
@@ -198,13 +198,13 @@ func (s *Session) rotate(ctx context.Context, change Change, now time.Time) erro
 	return durable.Remove("checksums", s.root.ChecksumsPath(gen))
 }
 
-// checkRoom asks the file system for twice the database plus RotationSlack.
-func (s *Session) checkRoom() error {
+// checkRoom asks the file system for twice the database plus extra bytes.
+func (s *Session) checkRoom(extra uint64) error {
 	info, err := os.Stat(s.root.DatabasePath(s.pointer.Current))
 	if err != nil {
 		return err
 	}
-	need := 2*uint64(info.Size()) + RotationSlack //nolint:gosec // a file size is not negative
+	need := 2*uint64(info.Size()) + extra //nolint:gosec // a file size is not negative
 	free, err := freeBytes(s.root.VaultDir())
 	if err != nil {
 		return err
