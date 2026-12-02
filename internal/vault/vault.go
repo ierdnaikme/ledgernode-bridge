@@ -212,6 +212,8 @@ type Session struct {
 	rootKey []byte
 	gate    *gate.Gate
 	opener  wire.UUID // the slot the credential opened
+
+	rotateErr error
 }
 
 // Open runs the steps of every open (spec/storage.md, section 5) up to the repaired gate: it removes
@@ -254,13 +256,24 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time
 	}
 	if err := s.settle(ctx, now); err != nil {
 		// Left as a crash leaves it: the marks stay, and the next open starts again.
-		_ = s.db.Close()
-		s.db = nil
-		wire.Wipe(rootKey)
+		s.abandon()
 		return nil, err
+	}
+	if s.gate.RotationOwed {
+		// A rotation that can't finish stays owed and doesn't stop the open; the session says why.
+		if err := s.Rotate(ctx, Change{}, now); err != nil {
+			if durable.IsCrash(err) || errors.Is(err, ErrReopen) {
+				s.abandon()
+				return nil, err
+			}
+			s.rotateErr = err
+		}
 	}
 	return s, nil
 }
+
+// RotateError is why the rotation this open owed could not finish, or nil.
+func (s *Session) RotateError() error { return s.rotateErr }
 
 // settle applies the markers to the database, deletes the revoked pairings' outboxes, and then repairs
 // the gate. Markers go into the database before the gate is written.

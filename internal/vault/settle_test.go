@@ -132,7 +132,8 @@ func TestMarkerAloneRemovesPairing(t *testing.T) {
 		`SELECT count(*) FROM revoked_pairings WHERE recipient_id = ?1`:                    1,
 		`SELECT count(*) FROM deliveries WHERE recipient_id = ?1 AND state = 'void'`:       1,
 		`SELECT count(*) FROM pairing_outbox WHERE recipient_id = ?1`:                      0,
-		`SELECT rotation_owed FROM vault_state WHERE ?1 IS NOT NULL`:                       1,
+		`SELECT rotation_owed FROM vault_state WHERE ?1 IS NOT NULL`:                       0, // the open rotated
+		`SELECT storage_key_epoch FROM installation WHERE ?1 IS NOT NULL`:                  FirstEpoch + 1,
 		`SELECT count(*) FROM slots WHERE kind = 'passphrase' AND ?1 IS NOT NULL`:          1,
 		`SELECT count(*) FROM deliveries WHERE recipient_id = ?1 AND ended_at IS NOT NULL`: 1,
 	} {
@@ -147,7 +148,7 @@ func TestMarkerAloneRemovesPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Pairing != nil || g.SlotOf(unlock.KindDevice) != nil || !g.RotationOwed {
+	if g.Pairing != nil || g.SlotOf(unlock.KindDevice) != nil || g.RotationOwed || g.Epoch != FirstEpoch+1 {
 		t.Fatalf("gate after the marker: pairing %v, owed %v", g.Pairing, g.RotationOwed)
 	}
 }
