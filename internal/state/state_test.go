@@ -100,6 +100,9 @@ func readSchema(t *testing.T, db *sql.DB) map[string]schemaObject {
 	return out
 }
 
+// bridgeAdded are objects Bridge adds on the kept tables: indexes ln-connector has no query for.
+var bridgeAdded = map[string]bool{"transactions_context_idx": true}
+
 func onKept(objects map[string]schemaObject) []string {
 	kept := map[string]bool{}
 	for _, name := range keptTables {
@@ -107,7 +110,7 @@ func onKept(objects map[string]schemaObject) []string {
 	}
 	var names []string
 	for name, o := range objects {
-		if kept[o.table] {
+		if kept[o.table] && !bridgeAdded[name] {
 			names = append(names, name)
 		}
 	}
@@ -121,6 +124,14 @@ func TestKeptBankTablesEqualLnConnector(t *testing.T) {
 	got := readSchema(t, migratedDB(t))
 
 	want := onKept(dump)
+	for name := range bridgeAdded {
+		if _, ok := got[name]; !ok {
+			t.Errorf("%s, which Bridge adds, is missing", name)
+		}
+		if _, ok := dump[name]; ok {
+			t.Errorf("%s is in ln-connector's dump too: remove it from bridgeAdded", name)
+		}
+	}
 	if len(want) < len(keptTables) {
 		t.Fatalf("the dump holds only %d objects on the kept tables", len(want))
 	}

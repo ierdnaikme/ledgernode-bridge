@@ -27,6 +27,9 @@ type Row struct {
 	Transaction envelope.ExportTransaction
 	// Revision is the row's change revision.
 	Revision int64
+	// Stored is the digest stored with the row. It differs from the exported one when the row's
+	// text was made phone-safe at export; what is left out is named by the stored one.
+	Stored string
 }
 
 // Scan is what one read found.
@@ -145,7 +148,7 @@ func scanRow(rows *sql.Rows) (Row, bool, error) {
 	if err := json.Unmarshal([]byte(remittance), &content.RemittanceInformation); err != nil {
 		return Row{}, false, fmt.Errorf("export: decode a stored remittance: %w", err)
 	}
-	row := Row{Revision: revision}
+	row := Row{Revision: revision, Stored: digest}
 	if !envelope.ValidLocalDate(content.BookingDate) ||
 		(content.ValueDate != nil && !envelope.ValidLocalDate(*content.ValueDate)) {
 		return row, false, nil

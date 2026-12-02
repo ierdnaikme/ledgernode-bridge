@@ -33,6 +33,9 @@ var vaultSQL string
 //go:embed migrations/003_outbox.sql
 var outboxSQL string
 
+//go:embed migrations/004_context.sql
+var contextSQL string
+
 // Migration is one numbered step of the schema.
 type Migration struct {
 	Version int
@@ -44,6 +47,7 @@ var compiled = []Migration{
 	{Version: 1, Name: "bank", SQL: bankSQL},
 	{Version: 2, Name: "vault", SQL: vaultSQL},
 	{Version: 3, Name: "outbox", SQL: outboxSQL},
+	{Version: 4, Name: "context", SQL: contextSQL},
 }
 
 // Migrations returns a copy of the compiled migrations, in order.

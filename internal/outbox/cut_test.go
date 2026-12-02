@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/metrics"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,11 +107,11 @@ func (c *cutDB) insert(db DB, content envelope.TransactionContent, revision int6
 	}
 	key, _ := envelope.ParseUUID(content.SourceAccountKey)
 	at := changed.Unix()
-	run(c.t, db, `INSERT INTO transactions(source_account_key, identity_kind, identity, booking_date, amount_text,
-        currency, credit_debit, status, remittance_json, source_content_digest, first_seen_at, last_changed_at,
-        fetched_at, change_revision) VALUES (?, 'content', ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?)`,
-		key[:], fmt.Sprintf("row-%d", revision), content.BookingDate, content.Amount, content.Currency,
-		content.CreditDebit, string(remittance), digest, at, at, at, revision)
+	run(c.t, db, `INSERT INTO transactions(source_account_key, identity_kind, identity, entry_reference, booking_date,
+        value_date, amount_text, currency, credit_debit, status, remittance_json, source_content_digest, first_seen_at,
+        last_changed_at, fetched_at, change_revision) VALUES (?, 'content', ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?)`,
+		key[:], fmt.Sprintf("row-%d", revision), content.EntryReference, content.BookingDate, content.ValueDate,
+		content.Amount, content.Currency, content.CreditDebit, string(remittance), digest, at, at, at, revision)
 	return digest
 }
 
@@ -118,6 +119,8 @@ func (c *cutDB) insert(db DB, content envelope.TransactionContent, revision int6
 func (c *cutDB) acknowledged() {
 	run(c.t, c.db, `UPDATE pairing_outbox SET watermark = ? WHERE recipient_id = ?`, c.next, c.recipient.Bytes())
 }
+
+const testVersion = "1.0.0"
 
 type cutBatch struct {
 	CutBatch
@@ -134,7 +137,7 @@ func (c *cutDB) cut(limits Limits) ([]cutBatch, CutResult, error) {
 	}
 	defer func() { _ = Discard(ctx, c.db, d.ID) }()
 	var out []cutBatch
-	result, err := Cut(ctx, c.db, d, testNow, limits, func(b CutBatch) error {
+	result, err := Cut(ctx, c.db, d, CutOptions{Now: testNow, Limits: limits, BridgeVersion: testVersion}, func(b CutBatch) error {
 		var payload struct {
 			Transactions []struct {
 				Digest string `json:"source_content_digest"`
@@ -159,8 +162,9 @@ func (c *cutDB) cut(limits Limits) ([]cutBatch, CutResult, error) {
 }
 
 // checkContiguous checks that the batches are numbered 1 to N, each starts one past the end of the
-// one before, the last ends at to, and no row is carried twice except as overlap.
-func checkContiguous(t *testing.T, batches []cutBatch, from, to int64) {
+// one before, the last ends at to, and no row is carried twice except as overlap. Rows with one of
+// the digests given may repeat: equal rows share a digest, and context rows are sent again.
+func checkContiguous(t *testing.T, batches []cutBatch, from, to int64, repeat ...string) {
 	t.Helper()
 	seen := map[string]int{}
 	next := from + 1
@@ -176,7 +180,7 @@ func checkContiguous(t *testing.T, batches []cutBatch, from, to int64) {
 			t.Fatalf("batch %d carries %d overlap rows", b.Number, b.Overlap)
 		}
 		for j, d := range b.digests {
-			if j < b.Overlap {
+			if j < b.Overlap || slices.Contains(repeat, d) {
 				continue
 			}
 			if at, twice := seen[d]; twice {
@@ -247,7 +251,7 @@ func TestCutByteCapAtItsEdge(t *testing.T) {
 	// Rows of 19 KB of text; the last row's text is sized so the payload has exactly the size wanted.
 	const pad = 19 * envelope.MaxRemittanceLineLength
 	c := newCutDB(t)
-	one := Limits{Bytes: 1 << 30, Rows: MaxRows, Batches: MaxBatches, Overlap: MaxOverlap, Accounts: 64}
+	one := Limits{Bytes: 1 << 30, Rows: MaxRows, Batches: MaxBatches, Overlap: MaxOverlap, Context: MaxContext, Accounts: 64}
 	size := func() int {
 		t.Helper()
 		var n int
@@ -256,7 +260,7 @@ func TestCutByteCapAtItsEdge(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = Discard(context.Background(), c.db, d.ID) }()
-		if _, err := Cut(context.Background(), c.db, d, testNow, one, func(b CutBatch) error {
+		if _, err := Cut(context.Background(), c.db, d, CutOptions{Now: testNow, Limits: one}, func(b CutBatch) error {
 			n += len(b.Payload)
 			return nil
 		}); err != nil {
@@ -322,7 +326,7 @@ func TestCutOverlapOnlyInBatchOne(t *testing.T) {
 	recent := c.add(c.account, 20, 0, testNow.Add(-time.Hour))
 	c.acknowledged()
 	fresh := c.add(c.account, 30, 0, testNow)
-	limits := Limits{Bytes: MaxPayload, Rows: 25, Batches: MaxBatches, Overlap: MaxOverlap, Accounts: 64}
+	limits := Limits{Bytes: MaxPayload, Rows: 25, Batches: MaxBatches, Overlap: MaxOverlap, Context: MaxContext, Accounts: 64}
 	batches, result, err := c.cut(limits)
 	if err != nil {
 		t.Fatal(err)
@@ -392,7 +396,7 @@ func TestCutOverlapNeverDisplacesANewRow(t *testing.T) {
 	c.acknowledged()
 	c.add(c.account, 3, 0, testNow)
 	// Batch 1 holds five rows: the overlap would fill it, so it goes.
-	limits := Limits{Bytes: MaxPayload, Rows: 5, Batches: MaxBatches, Overlap: MaxOverlap, Accounts: 64}
+	limits := Limits{Bytes: MaxPayload, Rows: 5, Batches: MaxBatches, Overlap: MaxOverlap, Context: MaxContext, Accounts: 64}
 	batches, result, err := c.cut(limits)
 	if err != nil {
 		t.Fatal(err)
@@ -411,7 +415,7 @@ func TestCutOverlapNeverDisplacesANewRow(t *testing.T) {
 func TestCutBatchCap(t *testing.T) {
 	c := newCutDB(t)
 	c.add(c.account, 7, 0, testNow)
-	limits := Limits{Bytes: MaxPayload, Rows: 2, Batches: 3, Overlap: MaxOverlap, Accounts: 64}
+	limits := Limits{Bytes: MaxPayload, Rows: 2, Batches: 3, Overlap: MaxOverlap, Context: MaxContext, Accounts: 64}
 	batches, result, err := c.cut(limits)
 	if err != nil {
 		t.Fatal(err)
