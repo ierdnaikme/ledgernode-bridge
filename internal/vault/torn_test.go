@@ -102,7 +102,7 @@ func pointsOf(t *testing.T, run func() error) []string {
 
 func TestCrashAtEveryStepOfOpenAndClose(t *testing.T) {
 	openClose := func(root vaultfs.Root) error {
-		s, err := Open(context.Background(), root, Passphrase(testPassphrase))
+		s, err := Open(context.Background(), root, Passphrase(testPassphrase), testNow)
 		if err != nil {
 			return err
 		}

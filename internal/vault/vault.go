@@ -30,6 +30,9 @@ var (
 	ErrWrongCredential = errors.New("vault: the credential opens nothing")
 	// ErrMismatch reports a database that disagrees with its gate in a way no repair may fix.
 	ErrMismatch = errors.New("vault: the database and the gate disagree")
+	// ErrRevoked refuses a device credential whose pairing is revoked, or a slot the database no longer
+	// stores.
+	ErrRevoked = errors.New("vault: the slot is revoked")
 	// ErrNeedsMigration reports a database whose schema is older than this program's.
 	ErrNeedsMigration = errors.New("vault: the database needs a migration")
 )
@@ -208,14 +211,15 @@ type Session struct {
 	db      *sqlcipher.Database
 	rootKey []byte
 	gate    *gate.Gate
-	opener  unlock.Kind
+	opener  wire.UUID // the slot the credential opened
 }
 
-// Open runs the steps of every open up to the open database (spec/storage.md, section 5, steps 1 to 3):
-// it removes what a crash left, refuses a torn copy, opens the root with the credential, sets the open
-// marks, and opens the database with the storage key. The database must agree with the gate on the installation, the
-// epoch and the passphrase slot's Argon2id parameters.
-func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, error) {
+// Open runs the steps of every open (spec/storage.md, section 5) up to the repaired gate: it removes
+// what a crash left, refuses a torn copy, opens the root with the credential, sets the open marks, opens
+// the database with the storage key, applies the revoke markers to the database, and repairs the gate
+// from it. The database must agree with the gate on the installation, the epoch and the passphrase
+// slot's Argon2id parameters. A device credential whose pairing has a marker opens nothing.
+func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time) (*Session, error) {
 	p, err := root.ReadPointer()
 	if err != nil {
 		return nil, err
@@ -231,7 +235,10 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, er
 	if err := checkTorn(root, p.Current, g.ConnectorID); err != nil {
 		return nil, err
 	}
-	rootKey, err := openRoot(g, cred)
+	if cred.Kind == unlock.KindDevice && markers.Refused(root, g.ConnectorID, cred.RecipientID) {
+		return nil, ErrRevoked
+	}
+	rootKey, slotID, err := openRoot(g, cred)
 	if err != nil {
 		return nil, err
 	}
@@ -240,16 +247,38 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential) (*Session, er
 		wire.Wipe(rootKey)
 		return nil, err
 	}
-	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: cred.Kind}
+	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: slotID}
 	if err := s.openDatabase(ctx); err != nil {
+		wire.Wipe(rootKey)
+		return nil, err
+	}
+	if err := s.settle(ctx, now); err != nil {
+		// Left as a crash leaves it: the marks stay, and the next open starts again.
+		_ = s.db.Close()
+		s.db = nil
 		wire.Wipe(rootKey)
 		return nil, err
 	}
 	return s, nil
 }
 
-// openRoot unwraps the root with the slot the credential is for.
-func openRoot(g *gate.Gate, cred Credential) ([]byte, error) {
+// settle applies the markers to the database, deletes the revoked pairings' outboxes, and then repairs
+// the gate. Markers go into the database before the gate is written.
+func (s *Session) settle(ctx context.Context, now time.Time) error {
+	revoked, err := s.applyMarkers(ctx, now)
+	if err != nil {
+		return err
+	}
+	for _, id := range revoked {
+		if err := durable.RemoveAll("outbox", s.root.OutboxDir(id)); err != nil {
+			return err
+		}
+	}
+	return s.repairGate(ctx)
+}
+
+// openRoot unwraps the root with the slot the credential is for, and names that slot.
+func openRoot(g *gate.Gate, cred Credential) ([]byte, wire.UUID, error) {
 	var slot *gate.Slot
 	for i := range g.Slots {
 		s := &g.Slots[i]
@@ -259,7 +288,7 @@ func openRoot(g *gate.Gate, cred Credential) ([]byte, error) {
 		}
 	}
 	if slot == nil {
-		return nil, ErrWrongCredential
+		return nil, wire.UUID{}, ErrWrongCredential
 	}
 	var raw []byte
 	var err error
@@ -271,22 +300,22 @@ func openRoot(g *gate.Gate, cred Credential) ([]byte, error) {
 	case unlock.KindDevice:
 		raw = append([]byte(nil), cred.Secret...)
 	default:
-		return nil, ErrWrongCredential
+		return nil, wire.UUID{}, ErrWrongCredential
 	}
 	if err != nil {
-		return nil, err
+		return nil, wire.UUID{}, err
 	}
 	defer wire.Wipe(raw)
 	s, err := unlock.DeriveSlot(raw, g.ConnectorID, slot.Kind, slot.ID)
 	if err != nil {
-		return nil, ErrWrongCredential
+		return nil, wire.UUID{}, ErrWrongCredential
 	}
 	defer s.Wipe()
 	rootKey, err := s.OpenRoot(slot.Wrapper, unlock.WrapperAAD(g.ConnectorID, slot.RecipientID, slot.Kind, slot.ID, g.Epoch))
 	if err != nil {
-		return nil, ErrWrongCredential
+		return nil, wire.UUID{}, ErrWrongCredential
 	}
-	return rootKey, nil
+	return rootKey, slot.ID, nil
 }
 
 func (s *Session) openDatabase(ctx context.Context) error {

@@ -134,7 +134,7 @@ func AcceptCopy(ctx context.Context, root vaultfs.Root, cred Credential) (vaultf
 	if err != nil {
 		return "", err
 	}
-	rootKey, err := openRoot(g, cred)
+	rootKey, _, err := openRoot(g, cred)
 	if err != nil {
 		return "", err
 	}

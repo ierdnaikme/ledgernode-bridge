@@ -53,7 +53,7 @@ func setup(t *testing.T) vaultfs.Root {
 
 func open(t *testing.T, root vaultfs.Root, p []byte) (*Session, error) {
 	t.Helper()
-	s, err := Open(context.Background(), root, Passphrase(p))
+	s, err := Open(context.Background(), root, Passphrase(p), testNow)
 	if err == nil {
 		t.Cleanup(func() { _ = s.Close() })
 	}
@@ -231,7 +231,7 @@ func TestSetupCutShortLeavesNoVault(t *testing.T) {
 	if root.HasVault() {
 		t.Fatal("a setup cut before the pointer left a vault")
 	}
-	if _, err := Open(context.Background(), root, Passphrase(testPassphrase)); !errors.Is(err, vaultfs.ErrNoVault) {
+	if _, err := Open(context.Background(), root, Passphrase(testPassphrase), testNow); !errors.Is(err, vaultfs.ErrNoVault) {
 		t.Fatalf("open after a cut setup: %v", err)
 	}
 	// Setup runs again and removes what the first one left.
