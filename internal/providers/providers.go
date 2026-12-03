@@ -62,20 +62,20 @@ func New(db *sql.DB, cfg Config) (*Set, error) {
 		return nil, err
 	}
 	gcs := gocardless.NewService(db, gocardless.Config{
-		Now:        now,
-		APIBaseURL: cfg.GoCardlessAPI,
-		HTTPClient: cfg.HTTPClient,
-		Lifecycle:  lifecycle,
+		Now:             now,
+		APIBaseURL:      cfg.GoCardlessAPI,
+		HTTPClient:      cfg.HTTPClient,
+		Lifecycle:       lifecycle,
+		CallbackBaseURL: cfg.CallbackBase(),
 	})
 	return &Set{EnableBanking: ebs, GoCardless: gcs, Lifecycle: lifecycle}, nil
 }
 
-// Sources are the transaction sources a sync fetches from, on the open vault's database. GoCardless
-// has none yet.
+// Sources are the transaction sources a sync fetches from, on the open vault's database.
 func Sources(db *sql.DB, cfg Config) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
 	set, err := New(db, cfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	return set.EnableBanking, nil, nil
+	return set.EnableBanking, set.GoCardless, nil
 }

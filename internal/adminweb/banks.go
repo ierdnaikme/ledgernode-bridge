@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/banking"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/gocardless"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -24,6 +26,7 @@ type bankChoice struct {
 type connectData struct {
 	Provider     string
 	ProviderName string
+	Choices      []providerOption // set when more than one provider is set up
 	Country      string
 	ConnectionID string // set when renewing
 	Banks        []bankChoice
@@ -46,59 +49,124 @@ func providerName(provider string) string {
 	return "Enable Banking"
 }
 
-// banksConnectGet asks for the country, then lists the banks the provider offers there.
+// providerOption is one provider the connect page offers.
+type providerOption struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+// configured lists the providers whose credentials are stored, Enable Banking first.
+func configured(ctx context.Context, set *providers.Set) ([]string, error) {
+	var out []string
+	eb, err := set.EnableBanking.CredentialStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if eb.Configured {
+		out = append(out, link.CallbackEnableBanking)
+	}
+	gc, err := set.GoCardless.CredentialStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if gc.Configured {
+		out = append(out, link.CallbackGoCardless)
+	}
+	return out, nil
+}
+
+// banksConnectGet asks for the provider when two are set up, then the country, then lists the banks
+// the provider offers there.
 func (s *Server) banksConnectGet(w http.ResponseWriter, r *http.Request) {
 	p := page(r, "banks", "Connect a bank", nil)
 	q := r.URL.Query()
-	d := connectData{Provider: link.CallbackEnableBanking, Country: strings.ToUpper(strings.TrimSpace(q.Get("country"))),
+	d := connectData{Provider: q.Get("provider"), Country: strings.ToUpper(strings.TrimSpace(q.Get("country"))),
 		ConnectionID: q.Get("connection_id")}
-	d.ProviderName = providerName(d.Provider)
 	if d.ConnectionID != "" {
 		p.Title = "Renew a bank"
 	}
-	status := http.StatusOK
 	err := s.withProviders(r.Context(), SessionFrom(r.Context()), func(ctx context.Context, _ *vault.Session, set *providers.Set) error {
-		st, err := set.EnableBanking.CredentialStatus(ctx)
+		offered, err := configured(ctx, set)
 		if err != nil {
 			return err
 		}
-		if !st.Configured {
+		switch {
+		case len(offered) == 0:
 			d.NoProvider = true
 			return nil
+		case d.Provider == "" && len(offered) == 1:
+			d.Provider = offered[0]
+		case d.Provider != "" && !slices.Contains(offered, d.Provider):
+			d.Provider = ""
 		}
-		if d.Country == "" {
+		if len(offered) > 1 {
+			for _, o := range offered {
+				d.Choices = append(d.Choices, providerOption{Value: o, Label: providerName(o), Selected: o == d.Provider})
+			}
+		}
+		d.ProviderName = providerName(d.Provider)
+		if d.Provider == "" || d.Country == "" {
 			return nil
 		}
-		banks, err := set.EnableBanking.Banks(ctx, d.Country)
-		if err != nil {
-			return err
-		}
-		for _, b := range banks {
-			d.Banks = append(d.Banks, bankChoice{Value: b.Name, Name: b.Name, BusinessOnly: b.BusinessOnly()})
+		if d.Provider == link.CallbackGoCardless {
+			institutions, err := set.GoCardless.Banks(ctx, d.Country)
+			if err != nil {
+				return err
+			}
+			for _, i := range institutions {
+				d.Banks = append(d.Banks, bankChoice{Value: i.ID, Name: i.Name})
+			}
+		} else {
+			banks, err := set.EnableBanking.Banks(ctx, d.Country)
+			if err != nil {
+				return err
+			}
+			for _, b := range banks {
+				d.Banks = append(d.Banks, bankChoice{Value: b.Name, Name: b.Name, BusinessOnly: b.BusinessOnly()})
+			}
 		}
 		if len(d.Banks) == 0 {
-			p.Notice = "Enable Banking lists no banks for that country."
+			p.Notice = d.ProviderName + " lists no banks for that country."
 		}
 		return nil
 	})
 	if err != nil {
-		p.Error, status = s.bankTrouble(r, d.Provider, err), http.StatusOK
+		p.Error = s.bankTrouble(r, d.Provider, err)
 	}
 	p.Page = d
-	renderPage(w, status, "page-banks-connect", p)
+	renderPage(w, http.StatusOK, "page-banks-connect", p)
+}
+
+// started is a provider-neutral authorization start.
+type started struct {
+	URL       string
+	BankName  string
+	Renewal   bool
+	ExpiresAt time.Time
+	Digest    [32]byte
 }
 
 // banksConnectPost starts the authorization: the session holds its state and its idle clock stops
-// while the bank's page is valid, then the browser goes on to the bank.
+// while the bank's page is valid (10 minutes for Enable Banking, 20 for GoCardless), then the browser
+// goes on to the bank.
 func (s *Server) banksConnectPost(w http.ResponseWriter, r *http.Request) {
 	sess := SessionFrom(r.Context())
-	d := connectData{Provider: link.CallbackEnableBanking, Country: strings.ToUpper(strings.TrimSpace(r.PostFormValue("country"))),
+	d := connectData{Provider: r.PostFormValue("provider"), Country: strings.ToUpper(strings.TrimSpace(r.PostFormValue("country"))),
 		ConnectionID: r.PostFormValue("connection_id")}
+	if d.Provider != link.CallbackGoCardless {
+		d.Provider = link.CallbackEnableBanking
+	}
 	d.ProviderName = providerName(d.Provider)
-	var start eb.AuthorizationStart
+	var st started
 	err := s.withProviders(r.Context(), sess, func(ctx context.Context, _ *vault.Session, set *providers.Set) error {
-		var err error
-		start, err = set.EnableBanking.StartAuthorization(ctx, r.PostFormValue("bank_name"), d.Country, d.ConnectionID)
+		if d.Provider == link.CallbackGoCardless {
+			x, err := set.GoCardless.StartAuthorization(ctx, r.PostFormValue("institution_id"), d.Country, d.ConnectionID)
+			st = started{URL: x.URL, BankName: x.BankName, Renewal: x.Renewal, ExpiresAt: x.ExpiresAt, Digest: x.StateDigest}
+			return err
+		}
+		x, err := set.EnableBanking.StartAuthorization(ctx, r.PostFormValue("bank_name"), d.Country, d.ConnectionID)
+		st = started{URL: x.URL, BankName: x.BankName, Renewal: x.Renewal, ExpiresAt: x.ExpiresAt, Digest: x.StateDigest}
 		return err
 	})
 	if err != nil {
@@ -107,12 +175,12 @@ func (s *Server) banksConnectPost(w http.ResponseWriter, r *http.Request) {
 		renderPage(w, http.StatusOK, "page-banks-connect", p)
 		return
 	}
-	s.links.hold(start.StateDigest, sess, d.Provider, start.ExpiresAt)
-	sess.Work.PauseIdle(start.ExpiresAt)
+	s.links.hold(st.Digest, sess, d.Provider, st.ExpiresAt)
+	sess.Work.PauseIdle(st.ExpiresAt)
 	// The browser follows a link rather than a cross-origin redirect: the CSP's form-action 'self'
 	// stops a redirect after a form in some browsers.
-	p := page(r, "banks", "Continue at your bank", continueData{ProviderName: d.ProviderName, BankName: start.BankName,
-		Renewal: start.Renewal, URL: start.URL, ExpiresAt: stamp(start.ExpiresAt), PhoneHost: s.banks.PhoneHost})
+	p := page(r, "banks", "Continue at your bank", continueData{ProviderName: d.ProviderName, BankName: st.BankName,
+		Renewal: st.Renewal, URL: st.URL, ExpiresAt: stamp(st.ExpiresAt), PhoneHost: s.banks.PhoneHost})
 	renderPage(w, http.StatusOK, "page-banks-continue", p)
 }
 
@@ -122,7 +190,7 @@ func (s *Server) bankTrouble(r *http.Request, provider string, err error) string
 	switch {
 	case errors.Is(err, banking.ErrNotConfigured):
 		return "Set up " + name + " first."
-	case errors.Is(err, eb.ErrUnknownBank):
+	case errors.Is(err, eb.ErrUnknownBank), errors.Is(err, gocardless.ErrUnknownBank):
 		return "That bank is not in " + name + "'s list for that country."
 	case errors.Is(err, banking.ErrConnectionNotFound):
 		return "That connection no longer exists, or belongs to another bank."
@@ -145,6 +213,8 @@ const expiringSoon = 7 * 24 * time.Hour
 
 type connView struct {
 	ID           string
+	Provider     string // link.CallbackEnableBanking or link.CallbackGoCardless
+	Institution  string // GoCardless's institution id, for a renewal
 	ProviderName string
 	BankName     string
 	Country      string
@@ -181,7 +251,8 @@ func (s *Server) banksPage(w http.ResponseWriter, r *http.Request, status int, n
 		}
 		now := s.now()
 		for _, c := range conns {
-			v := connView{ID: c.ID, ProviderName: providerName(providerOf(c.Provider)), BankName: c.BankName, Country: c.Country}
+			v := connView{ID: c.ID, Provider: providerOf(c.Provider), Institution: c.InstitutionID,
+				ProviderName: providerName(providerOf(c.Provider)), BankName: c.BankName, Country: c.Country}
 			if c.DisconnectedAt != nil {
 				v.Disconnected, v.Revoked = stamp(*c.DisconnectedAt), c.RevocationConfirmed
 				d.Disconnected = append(d.Disconnected, v)
@@ -295,7 +366,7 @@ func (s *Server) banksDisconnectPost(w http.ResponseWriter, r *http.Request) {
 		p.Error = provider + " didn't confirm that " + name + "'s consent is revoked, so the connection stays. Try again later. If the bank can't revoke it, revoke the consent at the bank, then remove the connection from Bridge anyway."
 		renderPage(w, http.StatusOK, "page-banks-disconnect", p)
 	case err != nil:
-		s.banksPage(w, r, http.StatusOK, "", s.bankTrouble(r, link.CallbackEnableBanking, err))
+		s.banksPage(w, r, http.StatusOK, "", s.bankTrouble(r, providerOf(provider), err))
 	case anyway:
 		s.banksPage(w, r, http.StatusOK, "Removed "+name+" from Bridge. Its consent may still be live: revoke it at the bank.", "")
 	default:

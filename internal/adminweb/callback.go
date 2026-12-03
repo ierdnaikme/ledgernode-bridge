@@ -8,6 +8,7 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/banking"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/gocardless"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -46,26 +47,44 @@ func (s *Server) HandleCallback(m link.Message) link.Message {
 
 // stateDigest is the digest a provider's state is held under.
 func stateDigest(cb link.Callback) ([32]byte, bool) {
-	if cb.Provider == link.CallbackEnableBanking {
+	switch cb.Provider {
+	case link.CallbackEnableBanking:
 		return eb.StateDigest(cb.State)
+	case link.CallbackGoCardless:
+		return gocardless.StateDigest(cb.State)
 	}
 	return [32]byte{}, false
+}
+
+// finished is a provider-neutral authorization result.
+type finished struct {
+	BankName string
+	Accounts int
+	Added    int
+	Matched  int
 }
 
 // complete finishes an authorization and leaves the session a line saying how it went. The idle
 // clock runs again: the owner is back from the bank.
 func (s *Server) complete(sess *Session, cb link.Callback) {
 	defer sess.Work.ResumeIdle()
-	var result eb.AuthorizationResult
+	var result finished
 	err := s.withProvidersWaiting(sess.Work.Context(), callbackVaultWait, sess, func(ctx context.Context, _ *vault.Session, set *providers.Set) error {
-		var err error
-		result, err = set.EnableBanking.CompleteAuthorization(ctx, cb.State, cb.Code)
+		if cb.Provider == link.CallbackGoCardless {
+			// GoCardless's own completion keeps a reserve inside its 25 seconds for the page; here the
+			// page is already answered, so the reserve is only spare time.
+			r, err := set.GoCardless.CompleteAuthorization(ctx, cb.State)
+			result = finished{BankName: r.BankName, Accounts: r.Accounts, Added: r.Added, Matched: r.Matched}
+			return err
+		}
+		r, err := set.EnableBanking.CompleteAuthorization(ctx, cb.State, cb.Code)
+		result = finished{BankName: r.BankName, Accounts: r.Accounts, Added: r.Added, Matched: r.Matched}
 		return err
 	})
-	sess.note(s.completionNote(result, err))
+	sess.note(s.completionNote(cb.Provider, result, err))
 }
 
-func (s *Server) completionNote(r eb.AuthorizationResult, err error) string {
+func (s *Server) completionNote(provider string, r finished, err error) string {
 	switch {
 	case err == nil:
 		what := "Connected"
@@ -73,7 +92,7 @@ func (s *Server) completionNote(r eb.AuthorizationResult, err error) string {
 			what = "Renewed"
 		}
 		return fmt.Sprintf("%s %s: %s shared.", what, r.BankName, plural(r.Accounts, "account"))
-	case errors.Is(err, eb.ErrInvalidAuthorization):
+	case errors.Is(err, eb.ErrInvalidAuthorization), errors.Is(err, gocardless.ErrInvalidAuthorization):
 		return "A bank sent you back without finishing the login, so nothing was connected. Connect it again, and confirm in this browser rather than in the bank's app."
 	case errors.Is(err, banking.ErrNoAccounts):
 		return "The bank shared no account, so nothing was connected. Connect it again and choose the accounts to share."
@@ -83,7 +102,7 @@ func (s *Server) completionNote(r eb.AuthorizationResult, err error) string {
 		return "Your session ended before the bank's connection was finished. Connect it again."
 	case banking.IsProviderFailure(err):
 		s.logf("bank callback: %s", banking.FailureClass(err))
-		return "Enable Banking couldn't finish the connection. Try again later."
+		return providerName(provider) + " couldn't finish the connection. Try again later."
 	}
 	s.logf("bank callback: %v", err)
 	return "Bridge couldn't finish the connection. Its log says why."

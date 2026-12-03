@@ -30,6 +30,9 @@ type Config struct {
 	AllowSandbox bool
 	// Lifecycle is the lifecycle shared with the other providers; a nil value creates a private one.
 	Lifecycle *banking.Lifecycle
+	// CallbackBaseURL is where GoCardless sends the browser back, without a path: Bridge's phone name
+	// over https. Empty reads the connector_base_url setting, as ln-connector did.
+	CallbackBaseURL string
 }
 
 // Service owns GoCardless credential custody and the token graph for one activation.
@@ -53,8 +56,9 @@ type Service struct {
 	startTimeout      time.Duration
 	completionTimeout time.Duration
 	// background tracks the best-effort deletions that run off the response path.
-	background  sync.WaitGroup
-	credentials sync.RWMutex
+	background   sync.WaitGroup
+	credentials  sync.RWMutex
+	callbackBase string
 }
 
 // Wait blocks until every best-effort deletion started so far has finished. A reseal calls it
@@ -84,7 +88,7 @@ func NewService(database *sql.DB, config Config) *Service {
 	service := &Service{database: database, now: config.Now, lifecycle: config.Lifecycle,
 		random: config.Random, authTTL: config.AuthSessionTTL, allowSandbox: config.AllowSandbox,
 		pollInterval: defaultPollInterval,
-		startTimeout: startTimeout, completionTimeout: completionTimeout}
+		startTimeout: startTimeout, completionTimeout: completionTimeout, callbackBase: config.CallbackBaseURL}
 	service.minter = NewClient(nil, clientConfig)
 	service.tokens = NewTokenManager(service.minter, service.storedSecrets, config.Now)
 	service.client = NewClient(service.tokens, clientConfig)

@@ -18,7 +18,8 @@
     <form method="post" action="/ui/banks/connect">
       <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
       <input type="hidden" name="connection_id" value="{{.ID}}">
-      <input type="hidden" name="bank_name" value="{{.BankName}}">
+      <input type="hidden" name="provider" value="{{.Provider}}">
+      {{if eq .Provider "gocardless"}}<input type="hidden" name="institution_id" value="{{.Institution}}">{{else}}<input type="hidden" name="bank_name" value="{{.BankName}}">{{end}}
       <input type="hidden" name="country" value="{{.Country}}">
       <button class="secondary" type="submit">{{template "i-refresh"}}Renew</button>
     </form>
@@ -68,11 +69,15 @@
 {{template "page-head" .}}
 {{with .Page}}
 {{if .NoProvider}}
-<div class="banner" role="status">{{template "i-alert"}}<div class="banner-text"><span>No bank provider is set up yet. Set up <a href="/ui/eb">Enable Banking</a> first.</span></div></div>
+<div class="banner" role="status">{{template "i-alert"}}<div class="banner-text"><span>No bank provider is set up yet. Set up <a href="/ui/eb">Enable Banking</a>, or add <a href="/ui/gc">GoCardless</a> secrets, first.</span></div></div>
 {{else}}
 <section class="card"><div class="card-body">
   <p class="lede">Choose the country, then the bank. You log in to the bank in this browser; your phone never starts or renews a connection.</p>
   <form class="inline-form" method="get" action="/ui/banks/connect">
+    {{if .Choices}}<div class="field">
+      <label for="provider">Through</label>
+      <span class="select"><select id="provider" name="provider" required>{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>{{template "i-chevron"}}</span>
+    </div>{{else if .Provider}}<input type="hidden" name="provider" value="{{.Provider}}">{{end}}
     <div class="field">
       <label for="country">Country</label>
       <input id="country" class="code-entry" name="country" value="{{.Country}}" maxlength="2" minlength="2" pattern="[A-Za-z]{2}" placeholder="LU" autocapitalize="characters" required>
@@ -84,11 +89,12 @@
   {{if .Banks}}
   <form method="post" action="/ui/banks/connect">
     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+    <input type="hidden" name="provider" value="{{.Provider}}">
     <input type="hidden" name="country" value="{{.Country}}">
     {{if .ConnectionID}}<input type="hidden" name="connection_id" value="{{.ConnectionID}}">{{end}}
     <div class="field">
       <label for="bank-name">Bank</label>
-      <span class="select"><select id="bank-name" name="bank_name" required>
+      <span class="select"><select id="bank-name" name="{{if eq .Provider "gocardless"}}institution_id{{else}}bank_name{{end}}" required>
         {{range .Banks}}<option value="{{.Value}}">{{.Name}}{{if .BusinessOnly}} (business accounts only){{end}}</option>{{end}}
       </select>{{template "i-chevron"}}</span>
     </div>

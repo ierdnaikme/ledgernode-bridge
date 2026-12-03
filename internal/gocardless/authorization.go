@@ -47,6 +47,19 @@ type AuthorizationStart struct {
 	Country   string
 	Renewal   bool
 	ExpiresAt time.Time
+	// StateDigest names the one-use state, so the admin session that started the authorization can
+	// hold it; the state itself is never rendered.
+	StateDigest [32]byte
+}
+
+// StateDigest is the digest a callback's state is held under, or false for a value no
+// authorization could have started with.
+func StateDigest(state string) ([32]byte, bool) {
+	raw, err := decodeToken(state, stateBytes)
+	if err != nil {
+		return [32]byte{}, false
+	}
+	return tokenDigest(raw), true
 }
 
 // CreateAgreement creates an end user agreement for one institution.
@@ -121,6 +134,9 @@ func grantedDays(days flexibleInt, fallback int) int {
 // callbackURL is the redirect GoCardless sends the browser to; the one-use state is its last path
 // segment.
 func (s *Service) callbackURL(ctx context.Context, stateValue string) (string, error) {
+	if s.callbackBase != "" {
+		return s.callbackBase + callbackPathPrefix + stateValue, nil
+	}
 	baseURL, err := state.GetSetting(ctx, s.database, state.ConnectorBaseURLKey)
 	if err != nil {
 		return "", fmt.Errorf("read connector base URL: %w", err)
@@ -263,11 +279,12 @@ func (s *Service) startAuthorization(ctx context.Context, institutionID, country
 	}
 
 	return AuthorizationStart{
-		URL:       link,
-		BankName:  institution.Name,
-		Country:   country,
-		Renewal:   connection != nil,
-		ExpiresAt: expiresAt,
+		URL:         link,
+		BankName:    institution.Name,
+		Country:     country,
+		Renewal:     connection != nil,
+		ExpiresAt:   expiresAt,
+		StateDigest: digest,
 	}, nil
 }
 

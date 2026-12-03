@@ -12,6 +12,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/ebfake"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/gcfake"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -130,5 +131,53 @@ func TestTheFifthBankContactOfADayIsRefused(t *testing.T) {
 		if out.Class != api.BridgeRateLimited || fake.Count(transactions) != fetch.MaximumAttemptsPerDay {
 			t.Fatalf("fetch %d: class %s, %d contacts; want bridge_rate_limited and no fifth contact", i, out.Class, fake.Count(transactions))
 		}
+	}
+}
+
+func TestSyncFetchesThroughTheRealGoCardlessClient(t *testing.T) {
+	v := newPairedVault(t)
+	const id, key = "0f3c1a52-7e44-4b0e-9d6a-5c2b8e1f4a77", "k3Yx9-QmT7vR2pLw8ZnB4cJd6HsF1aGe0uIoP5yE" //nolint:gosec // invented for the fake
+	fake := gcfake.New(id, key)
+	t.Cleanup(fake.Close)
+	account := &gcfake.Account{ID: fakebank.AccountUID, Name: "FAKE everyday", Currency: "EUR", IBAN: "XX0000000000000000000001"}
+	for i := range 12 {
+		account.Rows = append(account.Rows, gcfake.Row{Reference: fmt.Sprintf("GC-%03d", i), Amount: fmt.Sprintf("-%d.50", 3+i),
+			Date: time.Now().AddDate(0, 0, -1-i).Format(time.DateOnly), Payee: "Example payee", Remittance: fmt.Sprintf("Example %d", i)})
+	}
+	fake.AddInstitution(&gcfake.Institution{ID: "FAKE_INSTITUTION", Name: "FAKE bank", Countries: []string{"DE"}, Accounts: []*gcfake.Account{account}})
+	cfg := providers.Config{PhoneHost: "bridge.example.com", GoCardlessAPI: fake.URL()}
+	ctx := context.Background()
+	s, err := vault.Open(ctx, v.root, vault.Passphrase(testPassphrase), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := providers.New(s.DB().DB, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.GoCardless.InstallCredentials(ctx, id, key); err != nil {
+		t.Fatal(err)
+	}
+	set.Close()
+	if _, err := fakebank.Install(ctx, s.DB().DB, fakebank.Small, fakebank.GoCardless, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	run := NewRunner(SyncConfig{Root: v.root, BridgeVersion: "1.0.0-test",
+		Banks: func(db *sql.DB, _ time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
+			return providers.Sources(db, cfg)
+		}})
+	res := run(ctx, Job{ID: wire.NewUUID(), Recipient: v.tp.RecipientID, Credential: append([]byte(nil), v.tp.Credential...),
+		AppVersion: "1.0.0 (1)", Deadline: time.Now().Add(api.ProcessingLimit)})
+	if res.State != api.DeliveryReady || res.Class != api.None {
+		t.Fatalf("sync: %+v; requests %v", res, fake.Requests())
+	}
+	if n := storedRows(t, v); n != 12 {
+		t.Fatalf("stored %d rows, want 12", n)
+	}
+	if fake.Count("GET /api/v2/accounts/"+fakebank.AccountUID+"/transactions/") != 1 {
+		t.Fatalf("requests: %v", fake.Requests())
 	}
 }
