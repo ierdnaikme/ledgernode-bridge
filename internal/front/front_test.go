@@ -646,3 +646,103 @@ func TestAdminLimitAnswer(t *testing.T) {
 		t.Fatalf("%d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
 	}
 }
+
+type readCountListener struct {
+	net.Listener
+	reads *atomic.Int64
+}
+
+func (l *readCountListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	tcp, ok := c.(*net.TCPConn)
+	if !ok {
+		return c, nil
+	}
+	return &readCountConn{TCPConn: tcp, reads: l.reads}, nil
+}
+
+type readCountConn struct {
+	*net.TCPConn
+	reads *atomic.Int64
+}
+
+func (c *readCountConn) Read(p []byte) (int, error) {
+	c.reads.Add(1)
+	return c.TCPConn.Read(p)
+}
+
+// Front reads no byte of a handed admin connection; control: before setup front answers the
+// connection itself and reads the request.
+func TestAdminHandoverReadsNoByte(t *testing.T) {
+	t.Parallel()
+	s := settings(t, Caddy)
+	var setUp atomic.Bool
+	var reads atomic.Int64
+	f := &Front{
+		Settings: s,
+		Phone:    PhoneHandler(s, echoRoutes(), nil, nil),
+		SetUp:    setUp.Load,
+		Admin: func(_ context.Context, file *os.File, _ Port) error {
+			c, err := net.FileConn(file)
+			if err != nil {
+				return err
+			}
+			go func() {
+				defer func() { _ = c.Close() }()
+				_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+				req, err := http.ReadRequest(bufio.NewReader(c))
+				if err != nil {
+					return
+				}
+				_ = req.Body.Close()
+				_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+			}()
+			return nil
+		},
+	}
+	lns, err := f.Listen(Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lns[AdminPort] = &readCountListener{Listener: lns[AdminPort], reads: &reads}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = f.Serve(ctx, lns) }()
+
+	// Control: before setup, front answers itself and therefore calls Read on the connection.
+	send := func() int {
+		conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", f.Addr(AdminPort).String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		_, _ = io.WriteString(conn, "GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n")
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := send(); code != 503 {
+		t.Fatalf("before setup: %d, want 503", code)
+	}
+	if reads.Load() == 0 {
+		t.Fatal("control: expected front to read the connection when answering before setup")
+	}
+
+	// After setup: front hands the connection over unread (0 Read calls).
+	setUp.Store(true)
+	reads.Store(0)
+	if code := send(); code != 200 {
+		t.Fatalf("after setup: %d, want 200", code)
+	}
+	if n := reads.Load(); n != 0 {
+		t.Fatalf("front called Read %d times on a handed connection, want 0", n)
+	}
+}

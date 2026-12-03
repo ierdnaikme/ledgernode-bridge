@@ -5,7 +5,9 @@ import (
 	"io"
 	"log"
 	"os"
+	"time"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/adminweb"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/commands"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
@@ -34,9 +36,25 @@ func vaultMain(stderr io.Writer) int {
 	life := vaultproc.NewLife(vaultproc.DefaultLimits(), nil)
 	vault.BeforeRotate = life.BeforeRotate
 	s := vaultproc.NewServer(l, life, version.Bridge, logger)
+	settings, settingsErr := front.SettingsFrom(os.Getenv)
+	var admin *adminweb.Server
+	if settingsErr == nil {
+		admin, err = adminweb.New(adminweb.Config{
+			Root:     dataRoot(),
+			Settings: settings,
+			Life:     life,
+			Asker:    s,
+			Log:      logger,
+		})
+		if err != nil {
+			logger.Printf("admin server: %v", err)
+			return 1
+		}
+		s.Handle(adminweb.KindAdmin, admin.Handle)
+	}
 	window := pairing.NewWindow(life, s, nil)
 	s.Handle(pairing.KindComplete, window.Handle)
-	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: phoneHost()}
+	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: settings.PhoneHost}
 	s.Handle(control.KindCommand, control.Handler(life, commandsOf(env), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)
@@ -46,21 +64,17 @@ func vaultMain(stderr io.Writer) int {
 		s.Handle(k, syncs.Handle)
 	}
 	testHandlers(s, life)
-	if err := s.Serve(context.Background()); err != nil {
-		logger.Printf("link: %v", err)
+	serveErr := s.Serve(context.Background())
+	if admin != nil {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = admin.Shutdown(shutdownCtx)
+		cancel()
+	}
+	if serveErr != nil {
+		logger.Printf("link: %v", serveErr)
 		return 1
 	}
 	return 0
-}
-
-// phoneHost is the phone API's name from front's settings, which the vault process inherits; empty
-// when they are not valid (front refuses to start then).
-func phoneHost() string {
-	s, err := front.SettingsFrom(os.Getenv)
-	if err != nil {
-		return ""
-	}
-	return s.PhoneHost
 }
 
 // commandsOf are the terminal commands the vault process runs, by name.

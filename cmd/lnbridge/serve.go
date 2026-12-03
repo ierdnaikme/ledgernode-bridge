@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/adminweb"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/jobs"
@@ -132,9 +133,6 @@ func serveMain(stderr io.Writer) int {
 	return 0
 }
 
-// kindAdmin hands an admin connection to the vault process; the body names the port.
-const kindAdmin = "admin"
-
 // handOverAdmin passes an admin connection, unread, to the vault process, within the limits on
 // connections held at once and on processes started for the page.
 func handOverAdmin(sv *vaultproc.Supervisor, lim *limits.Limits) front.AdminHandover {
@@ -142,8 +140,8 @@ func handOverAdmin(sv *vaultproc.Supervisor, lim *limits.Limits) front.AdminHand
 		if err := lim.AdmitAdmin(!sv.Running()); err != nil {
 			return err
 		}
-		m, err := sv.Call(ctx, link.Message{Kind: kindAdmin, Body: []byte(strconv.Itoa(int(port))), File: conn}, true)
-		if err == nil && m.Kind != kindAdmin {
+		m, err := sv.Call(ctx, link.Message{Kind: adminweb.KindAdmin, Body: []byte(strconv.Itoa(int(port))), File: conn}, true)
+		if err == nil && m.Kind != adminweb.KindAdmin {
 			err = fmt.Errorf("the vault process answered %q: %s", m.Kind, m.Body)
 		}
 		if err != nil {

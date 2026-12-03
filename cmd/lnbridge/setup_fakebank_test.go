@@ -122,13 +122,13 @@ func TestServeSetup(t *testing.T) {
 	}
 	log.waitFor(t, "the vault process ended", 2)
 
-	// The handover after setup: the vault process takes the connection (it has no admin page yet,
-	// so front answers 503 itself), and the fixed page is gone.
+	// The handover after setup: the vault process takes the connection and serves the admin page
+	// (without a client address header it answers 400 invalid_request, not the fixed setup page).
 	status, page = adminGet(t, admin)
-	if status != 503 || strings.Contains(page, "lnbridge setup") {
+	if status != 400 || strings.Contains(page, "lnbridge setup") {
 		t.Fatalf("after setup: %d %q", status, page)
 	}
-	log.waitFor(t, "the vault process ended", 3)
+	log.waitFor(t, "started a vault process", 3)
 }
 
 // Typing the passphrase back wrong three times creates nothing, and Ctrl-C at the prompt does the same.

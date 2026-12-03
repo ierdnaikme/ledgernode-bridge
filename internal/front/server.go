@@ -162,12 +162,15 @@ func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
 		f.answerSelf(conn, http.HandlerFunc(setupPage))
 		return
 	}
-	tcp, ok := conn.(*net.TCPConn)
+	type filer interface {
+		File() (*os.File, error)
+	}
+	fc, ok := conn.(filer)
 	if !ok {
 		_ = conn.Close()
 		return
 	}
-	file, err := tcp.File()
+	file, err := fc.File()
 	if err != nil {
 		f.logf("admin port %d: %v", port, err)
 		_ = conn.Close()
