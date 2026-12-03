@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
 )
 
@@ -60,12 +61,20 @@ func TestVaultAnswersUnknownMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := c.Receive()
-	if err != nil || m.Kind != kindError || m.ID != 4 {
+	if err != nil || m.Kind != vaultproc.KindError || m.ID != 4 {
 		t.Fatalf("got %+v, %v", m, err)
 	}
-	// Control: the same process still answers what it knows.
-	if err := hello(c.Link); err != nil {
+	// With nothing to do, the process asks to end (more than once: it asks again after each answer).
+	// Control: until front lets it go, the same process still answers what it knows.
+	if err := c.Send(link.Message{Kind: vaultproc.KindHello, ID: 5}); err != nil {
 		t.Fatal(err)
+	}
+	m, err = c.Receive()
+	for err == nil && m.Kind == vaultproc.KindEnding {
+		m, err = c.Receive()
+	}
+	if err != nil || m.Kind != vaultproc.KindHello || m.ID != 5 || string(m.Body) != version.Bridge {
+		t.Fatalf("got %+v, %v", m, err)
 	}
 }
 

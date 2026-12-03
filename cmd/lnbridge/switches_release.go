@@ -2,8 +2,8 @@
 
 package main
 
-import "github.com/ierdnaikme/ledgernode-bridge/internal/link"
+import "github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 
 func mutant(string) bool { return false }
 
-func testMessage(link.Message) (link.Message, bool) { return link.Message{}, false }
+func testHandlers(*vaultproc.Server, *vaultproc.Life) {}

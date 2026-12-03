@@ -33,8 +33,9 @@ const RotationSlack = 8 << 20
 var freeBytes = durable.FreeBytes
 
 // BeforeRotate runs first in every rotation: it stops a running sync and drops every unlock challenge,
-// since a challenge names the epoch that is about to end. The vault process sets it.
-var BeforeRotate = func() {}
+// since a challenge names the epoch that is about to end. The vault process sets it; ctx is the
+// rotation's, so that a sync whose own open runs an owed rotation is not the one stopped.
+var BeforeRotate = func(context.Context) {}
 
 // Change is what a rotation changes besides the root: nothing (an owed rotation), a new passphrase,
 // a new or replaced recovery slot, or no recovery slot. A new recovery code is shown by the caller
@@ -49,7 +50,7 @@ type Change struct {
 // the rotation is owed: the database and the gate say so, and every open tries again. When the pointer
 // moved before the error, the session is closed and ErrReopen is returned.
 func (s *Session) Rotate(ctx context.Context, change Change, now time.Time) error {
-	BeforeRotate()
+	BeforeRotate(ctx)
 	old := s.pointer
 	err := s.rotate(ctx, change, now)
 	if err == nil {

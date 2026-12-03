@@ -121,9 +121,8 @@ func attack(t *testing.T, program string, mutant bool) probe {
 		defer func() { _ = early.Close() }()
 	}
 
-	if err := hello(c.Link); err != nil {
-		t.Fatal(err)
-	}
+	// The answer comes before the process, which has no work, asks to end; it stays until front
+	// answers, which this test never does.
 	if err := c.Send(link.Message{Kind: "test-secret", ID: 2}); err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,8 @@ Bridge is one binary, `lnbridge`, started without a shell.
 - **The vault process** (`lnbridge vault`) is started by front on demand, one at a time, through a
   socketpair. Its program file has mode 0111 and it makes itself undumpable before it touches a secret, so
   front, which runs as the same user, cannot read its memory. Only it opens the vault, reads a passphrase or
-  talks to a bank. It exits as soon as its work ends.
+  talks to a bank. It exits as soon as its work ends: it asks front first, and front lets it go only when
+  no request is on its way to it, so a request that races the end is answered by the next process.
 
 Front hands admin-page connections (ports 8788 and 8789) and terminal-command connections to the vault
 process unread, as file descriptors. `status`, `revoke-phone` and `backup` need no key and run in the
@@ -58,7 +59,7 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/fakebank` | a fake transaction source for tests (build tag `fakebank`) | |
 | `internal/outbox` | deliveries: cut, context rows, files, manifest, statements, rejects, repair | outbox.md |
 | `internal/link` | front and vault process messages, file-descriptor passing | |
-| `internal/vaultproc` | the vault process: states, challenges, sync jobs, admin sessions, commands | operations.md 3 |
+| `internal/vaultproc` | the vault process's life: waiting, work, joining, exit; its message loop, and front's supervisor of it | operations.md 3 |
 | `internal/front` | the always-on HTTP server, job records, handover of connections | api.md |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
 | `internal/control` | control socket protocol and terminal client | operations.md 4 |

@@ -12,14 +12,8 @@ import (
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
-)
-
-// Message kinds between front and the vault process.
-const (
-	kindHello = "hello" // front asks; the vault process answers with its version
-	kindExit  = "exit"  // front asks the vault process to end now
-	kindError = "error" // the vault process refuses a message; the body says why
 )
 
 // helloTimeout bounds the start check: a vault process that doesn't answer is broken.
@@ -49,49 +43,37 @@ func serveMain(stderr io.Writer) int {
 	return 0
 }
 
-// checkVault starts a vault process, checks that it answers with this build's version, and ends it.
+// checkVault starts a vault process, checks that it answers with this build's version, and waits for
+// it to end: having no work, it asks to exit at once.
 func checkVault(exe string, env []string) error {
-	c, err := link.Start(exe, []string{"vault"}, env)
+	ctx, cancel := context.WithTimeout(context.Background(), helloTimeout)
+	defer cancel()
+	ended := make(chan error, 1)
+	sv := vaultproc.NewSupervisor(vaultproc.ProgramStarter(exe, env), nil)
+	sv.OnExit = func(err error) { ended <- err }
+	err := hello(ctx, sv)
 	if err != nil {
+		sv.Stop()
 		return err
 	}
-	answer := make(chan error, 1)
-	go func() {
-		answer <- hello(c.Link)
-	}()
 	select {
-	case err = <-answer:
-	case <-time.After(helloTimeout):
-		err = errors.New("no answer")
+	case err = <-ended:
+	case <-ctx.Done():
+		sv.Stop()
+		return errors.New("the vault process did not end")
 	}
 	if err != nil {
-		_ = c.Kill()
-		_ = c.Wait()
-		return err
-	}
-	if err := c.Send(link.Message{Kind: kindExit}); err != nil {
-		_ = c.Kill()
-		_ = c.Wait()
-		return err
-	}
-	if err := c.Wait(); err != nil {
 		return fmt.Errorf("vault process: %w", err)
 	}
 	return nil
 }
 
-func hello(l *link.Link) error {
-	if err := l.Send(link.Message{Kind: kindHello, ID: 1}); err != nil {
-		return err
-	}
-	m, err := l.Receive()
+func hello(ctx context.Context, sv *vaultproc.Supervisor) error {
+	m, err := sv.Call(ctx, link.Message{Kind: vaultproc.KindHello}, true)
 	if err != nil {
 		return err
 	}
-	if m.File != nil {
-		_ = m.File.Close()
-	}
-	if m.Kind != kindHello || m.ID != 1 {
+	if m.Kind != vaultproc.KindHello {
 		return fmt.Errorf("answered %q to hello", m.Kind)
 	}
 	if string(m.Body) != version.Bridge {

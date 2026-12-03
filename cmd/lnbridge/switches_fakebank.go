@@ -4,11 +4,14 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/binary"
 	"os"
+	"time"
 	"unsafe"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
 
 // Test-only switches. They exist only in a build with the fakebank tag; the release build has none.
@@ -17,23 +20,56 @@ import (
 //     notices when the protection is missing.
 //   - The message test-secret makes the vault process place a known secret in memory and answer with
 //     its address, more than an attacker would know.
+//   - test-challenge answers the phone's current challenge, 32 random bytes that stand for one.
+//   - test-work begins work of the kind its body names (sync, command or admin) and ends it after the
+//     time in its last 8 bytes (nanoseconds); the answer is the error, if any.
 func mutant(name string) bool { return os.Getenv("LNB_TEST_MUTANT") == name }
 
 // testSecretPattern repeats to fill the test secret; a test looks for it.
 const testSecretPattern = "lnbridge-test-secret-0123456789!" //nolint:gosec // a marker to search memory for, not a credential
 
-const kindTestSecret = "test-secret"
+const (
+	kindTestSecret    = "test-secret"
+	kindTestChallenge = "test-challenge"
+	kindTestWork      = "test-work"
+)
 
 // testSecret stays reachable for the life of the process. Go's heap doesn't move.
 var testSecret []byte
 
-func testMessage(m link.Message) (link.Message, bool) {
-	if m.Kind != kindTestSecret {
-		return link.Message{}, false
-	}
-	if testSecret == nil {
-		testSecret = bytes.Repeat([]byte(testSecretPattern), 2048)
-	}
-	addr := uint64(uintptr(unsafe.Pointer(&testSecret[0]))) //nolint:gosec // the address is the point of the test
-	return link.Message{Kind: kindTestSecret, ID: m.ID, Body: binary.BigEndian.AppendUint64(nil, addr)}, true
+func testHandlers(s *vaultproc.Server, life *vaultproc.Life) {
+	s.Handle(kindTestSecret, func(link.Message) link.Message {
+		if testSecret == nil {
+			testSecret = bytes.Repeat([]byte(testSecretPattern), 2048)
+		}
+		addr := uint64(uintptr(unsafe.Pointer(&testSecret[0]))) //nolint:gosec // the address is the point of the test
+		return link.Message{Kind: kindTestSecret, Body: binary.BigEndian.AppendUint64(nil, addr)}
+	})
+	s.Handle(kindTestChallenge, func(link.Message) link.Message {
+		b, err := life.Challenge("phone", func(time.Time) ([]byte, error) { return []byte(rand.Text()), nil })
+		if err != nil {
+			return vaultproc.Refuse(err)
+		}
+		return link.Message{Kind: kindTestChallenge, Body: b}
+	})
+	s.Handle(kindTestWork, func(m link.Message) link.Message {
+		if len(m.Body) < 8 {
+			return vaultproc.Refuse(os.ErrInvalid)
+		}
+		kinds := map[string]vaultproc.Kind{"sync": vaultproc.KindSync, "command": vaultproc.KindCommand, "admin": vaultproc.KindAdmin}
+		name := string(m.Body[:len(m.Body)-8])
+		d := time.Duration(binary.BigEndian.Uint64(m.Body[len(m.Body)-8:])) //nolint:gosec // a test's duration
+		w, err := life.Begin(kinds[name], name)
+		if err != nil {
+			return vaultproc.Refuse(err)
+		}
+		go func() {
+			select {
+			case <-time.After(d):
+			case <-w.Context().Done():
+			}
+			w.End()
+		}()
+		return link.Message{Kind: kindTestWork}
+	})
 }
