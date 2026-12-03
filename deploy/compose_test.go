@@ -119,7 +119,7 @@ func coreRules(c tree) []string {
 		names = append(names, k)
 	}
 	slices.Sort(names)
-	if want := []string{"LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
+	if want := []string{"LNB_ACCESS_CONFIRMED", "LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
 		fail("the core's environment must be exactly %v, not %v", want, names)
 	}
 	if env["LNB_ADMIN_LOOPBACK"] != "0" {
@@ -385,6 +385,60 @@ func TestTailscaleProfileRefuses(t *testing.T) {
 			c, s := load(t, "compose.yaml"), serveConfig(t, "tailscale/serve.json")
 			change(c, s)
 			if len(tailscaleRules(c, s)) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// cloudflaredRules lists every rule the cloudflare profile breaks (spec/operations.md, section 5).
+func cloudflaredRules(c tree) []string {
+	bad := ingressRules(c, "cloudflare")
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	s := service(c, "cloudflared")
+	if v := list(s["command"]); !slices.Equal(v, []string{"tunnel", "--no-autoupdate", "--loglevel", "fatal", "run"}) {
+		fail("cloudflared must run `tunnel --no-autoupdate --loglevel fatal run`, not %v", v)
+	}
+	if _, ok := s["entrypoint"]; ok {
+		fail("cloudflared must keep its image's entrypoint")
+	}
+	env := mapping(s["environment"])
+	if len(env) != 1 || env["TUNNEL_TOKEN"] != "${TUNNEL_TOKEN:-}" {
+		fail("cloudflared takes only TUNNEL_TOKEN, from .env: a log level set here would beat the flag's")
+	}
+	if _, ok := s["volumes"]; ok {
+		fail("cloudflared needs no volume: the token is its whole configuration")
+	}
+	return bad
+}
+
+func TestCloudflareProfile(t *testing.T) {
+	t.Parallel()
+	if bad := cloudflaredRules(load(t, "compose.yaml")); len(bad) > 0 {
+		t.Fatalf("the cloudflare profile breaks:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestCloudflareProfileRefuses(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(c tree){
+		"the default log level": func(c tree) { service(c, "cloudflared")["command"] = []any{"tunnel", "--no-autoupdate", "run"} },
+		"another log level": func(c tree) {
+			service(c, "cloudflared")["command"] = []any{"tunnel", "--no-autoupdate", "--loglevel", "info", "run"}
+		},
+		"a log level by env":   func(c tree) { mapping(service(c, "cloudflared")["environment"])["TUNNEL_LOGLEVEL"] = "info" },
+		"updates on":           func(c tree) { service(c, "cloudflared")["command"] = []any{"tunnel", "--loglevel", "fatal", "run"} },
+		"a token in the file":  func(c tree) { mapping(service(c, "cloudflared")["environment"])["TUNNEL_TOKEN"] = "abc" },
+		"a host port":          func(c tree) { service(c, "cloudflared")["ports"] = []any{"8080:8080"} },
+		"an image by tag only": func(c tree) { service(c, "cloudflared")["image"] = "cloudflare/cloudflared:latest" },
+		"no profile":           func(c tree) { delete(service(c, "cloudflared"), "profiles") },
+		"a writable root":      func(c tree) { service(c, "cloudflared")["read_only"] = false },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := load(t, "compose.yaml")
+			change(c)
+			if len(cloudflaredRules(c)) == 0 {
 				t.Fatal("accepted")
 			}
 		})

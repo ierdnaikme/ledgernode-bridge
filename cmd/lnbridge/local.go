@@ -49,6 +49,9 @@ func statusMain(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stdout, "Builds paused: %s\n", yesNo(r.BuildsPaused))
 		_, _ = fmt.Fprintf(stdout, "Rows left out: %s\n", yesNo(r.RowsLeftOut))
 	}
+	if s, err := front.SettingsFrom(os.Getenv); err == nil && s.AccessUnconfirmed() {
+		_, _ = fmt.Fprintf(stdout, "Cloudflare Access: not confirmed. Put Access in front of %s, then set %s=1 in .env.\n", s.AdminHost, front.EnvAccess)
+	}
 	if !r.FrontRunning {
 		_, _ = fmt.Fprintln(stdout, "Front: not running")
 		return 0

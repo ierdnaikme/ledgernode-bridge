@@ -81,7 +81,7 @@ func TestStatusTemplateShowsEveryFlag(t *testing.T) {
 	}{
 		{"quiet", statusData{Epoch: 3, Phone: "paired", Recipient: "r-1", FrontRunning: true, LastPhone: "x", LastAdmin: "y"},
 			[]string{"Paired", "r-1", "Rotation owed</dt><dd>No", "Builds paused</dt><dd>No", "Rows left out</dt><dd>No"},
-			[]string{"may be down", "A rotation is owed", "Builds are paused"}},
+			[]string{"may be down", "A rotation is owed", "Builds are paused", "Access"}},
 		{"rotation owed", statusData{Phone: "shut-out", Recipient: "r-2", RotationOwed: true},
 			[]string{"Shut out", "r-2", "lnbridge rotate", "Rotation owed</dt><dd>Yes"}, nil},
 		{"builds paused", statusData{Phone: "paired", BuildsPaused: true},
@@ -91,6 +91,8 @@ func TestStatusTemplateShowsEveryFlag(t *testing.T) {
 		{"ingress down", statusData{Phone: "paired", FrontRunning: true, IngressDown: true, QuietDays: 3},
 			[]string{"quiet for 3 days", "may be down", "cloudflared"}, nil},
 		{"kept generation", statusData{Epoch: 2, Keeping: true}, []string{"generation before the last upgrade is kept"}, nil},
+		{"access unconfirmed", statusData{AccessUnconfirmed: true, AdminHost: "bridge-admin.example.com"},
+			[]string{"Cloudflare Access is not confirmed", "bridge-admin.example.com", "LNB_ACCESS_CONFIRMED=1"}, nil},
 	}
 	for _, c := range cases {
 		var buf bytes.Buffer

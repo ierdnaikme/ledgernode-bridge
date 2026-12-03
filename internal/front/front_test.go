@@ -40,6 +40,26 @@ func settings(t *testing.T, profile Profile) Settings {
 	return s
 }
 
+func TestAccessConfirmed(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		profile, value string
+		warn           bool
+	}{
+		{"cloudflare", "", true},
+		{"cloudflare", "0", true},
+		{"cloudflare", "1", false},
+		{"caddy", "", false},
+		{"caddy", "1", false},
+	} {
+		s, err := SettingsFrom(env(map[string]string{EnvProfile: c.profile, EnvPhoneHost: "bridge.example.com",
+			EnvAdminHost: "bridge-admin.example.com", EnvAccess: c.value}))
+		if err != nil || s.AccessUnconfirmed() != c.warn {
+			t.Errorf("%s with %q: warns %v, want %v (%v)", c.profile, c.value, s.AccessUnconfirmed(), c.warn, err)
+		}
+	}
+}
+
 func TestSettings(t *testing.T) {
 	t.Parallel()
 	good := map[string]string{EnvProfile: "cloudflare", EnvPhoneHost: "bridge.example.com", EnvAdminHost: "bridge-admin.example.com", EnvAdminLoopback: "1"}
@@ -74,6 +94,7 @@ func TestSettings(t *testing.T) {
 		"tailscale no port":    with(ts, EnvAdminHost, "bridge.example.ts.net"),
 		"tailscale other port": with(ts, EnvAdminHost, "bridge.example.ts.net:443"),
 		"tailscale loopback":   with(ts, EnvAdminLoopback, "1"),
+		"access yes":           with(good, EnvAccess, "yes"),
 	} {
 		if _, err := SettingsFrom(env(m)); err == nil {
 			t.Errorf("%s: accepted", name)

@@ -21,6 +21,7 @@ services:
       LNB_ADMIN_HOST: ${LNB_ADMIN_HOST:?set LNB_ADMIN_HOST in .env}
       # Only compose.loopback.yaml turns this on.
       LNB_ADMIN_LOOPBACK: "0"
+      LNB_ACCESS_CONFIRMED: ${LNB_ACCESS_CONFIRMED:-0}
     volumes:
       - data:/data
       - identity:/identity
@@ -101,6 +102,33 @@ services:
       timeout: 3s
       retries: 12
       start_period: 15s
+    restart: unless-stopped
+
+  # A Cloudflare Tunnel. The two public hostnames (the phone name to http://bridge:8787, the admin
+  # name to http://bridge:8788) and Access on the admin name are set in Cloudflare's dashboard.
+  # At its default log level cloudflared logs the whole address of a failed request, so it runs at
+  # fatal: its log no longer says when the tunnel is down, and `lnbridge status` does instead.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    profiles:
+      - cloudflare
+    container_name: bridge-cloudflared
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --loglevel
+      - fatal
+      - run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      - core
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     restart: unless-stopped
 
 networks:

@@ -197,3 +197,31 @@ func TestServeStatusRevokeAndRotate(t *testing.T) {
 		t.Fatalf("second rotate: status %d, output %q", status, term.Output())
 	}
 }
+
+// In cloudflare, `status` warns until the owner confirms Access; once confirmed, and in other
+// profiles, it doesn't.
+func TestStatusWarnsUntilAccessIsConfirmed(t *testing.T) {
+	t.Parallel()
+	base := []string{
+		"LNB_TEST_DATA=" + t.TempDir(),
+		"LNB_TEST_IDENTITY=" + t.TempDir(),
+		"LNB_TEST_CONTROL_DIR=" + t.TempDir(),
+		"LNB_PHONE_HOST=bridge.example.com",
+		"LNB_ADMIN_HOST=bridge-admin.example.com",
+	}
+	for _, c := range []struct {
+		env  []string
+		warn bool
+	}{
+		{[]string{"LNB_PROFILE=cloudflare"}, true},
+		{[]string{"LNB_PROFILE=cloudflare", "LNB_ACCESS_CONFIRMED=0"}, true},
+		{[]string{"LNB_PROFILE=cloudflare", "LNB_ACCESS_CONFIRMED=1"}, false},
+		{[]string{"LNB_PROFILE=caddy"}, false},
+	} {
+		code, out, stderr := runLocal(t, append(append([]string{}, base...), c.env...), "status")
+		if code != 0 || strings.Contains(out, "Cloudflare Access: not confirmed") != c.warn ||
+			(c.warn && !strings.Contains(out, "bridge-admin.example.com")) {
+			t.Errorf("%v: code=%d out=%q err=%q", c.env, code, out, stderr)
+		}
+	}
+}

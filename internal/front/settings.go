@@ -30,12 +30,21 @@ func (p Profile) AddressHeader() string {
 // tailscaleAdminPort is the admin page's port on the tailnet name.
 const tailscaleAdminPort = ":8443"
 
-// Settings are the four LNB_ variables (spec/operations.md, section 2).
+// Settings are the LNB_ variables (spec/operations.md, section 2).
 type Settings struct {
 	Profile       Profile
 	PhoneHost     string // the phone API's name, without a port
 	AdminHost     string // the admin page's name; with :8443 in tailscale
 	AdminLoopback bool   // listen on 8789 for the host's own 127.0.0.1:8788
+
+	// AccessConfirmed is the owner's word that Cloudflare Access guards the admin name. Bridge can't
+	// see it, so until then status warns in the cloudflare profile.
+	AccessConfirmed bool
+}
+
+// AccessUnconfirmed reports whether status must warn that nothing may guard the admin page.
+func (s Settings) AccessUnconfirmed() bool {
+	return s.Profile == Cloudflare && !s.AccessConfirmed
 }
 
 // The variables' names.
@@ -44,6 +53,7 @@ const (
 	EnvPhoneHost     = "LNB_PHONE_HOST"
 	EnvAdminHost     = "LNB_ADMIN_HOST"
 	EnvAdminLoopback = "LNB_ADMIN_LOOPBACK"
+	EnvAccess        = "LNB_ACCESS_CONFIRMED"
 )
 
 // SettingsFrom reads and checks the settings. Front refuses to start on an invalid one.
@@ -84,6 +94,14 @@ func SettingsFrom(getenv func(string) string) (Settings, error) {
 		s.AdminLoopback = true
 	default:
 		return Settings{}, fmt.Errorf("%s must be 0 or 1, not %q", EnvAdminLoopback, getenv(EnvAdminLoopback))
+	}
+	// Other profiles ignore it, so switching away from cloudflare needs no change here.
+	switch getenv(EnvAccess) {
+	case "", "0":
+	case "1":
+		s.AccessConfirmed = true
+	default:
+		return Settings{}, fmt.Errorf("%s must be 0 or 1, not %q", EnvAccess, getenv(EnvAccess))
 	}
 	return s, nil
 }

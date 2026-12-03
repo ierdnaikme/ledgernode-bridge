@@ -38,6 +38,7 @@ memory limit and memory-plus-swap limit are equal. Images are pinned by digest a
 | `LNB_ADMIN_LOOPBACK` | `0` | `1` makes the core listen on 8789 and publishes it as `127.0.0.1:8788`, in `caddy` and `cloudflare` |
 | `TS_AUTHKEY` | | `tailscale` only |
 | `TUNNEL_TOKEN` | | `cloudflare` only |
+| `LNB_ACCESS_CONFIRMED` | `1` | `cloudflare` only: `1` says Cloudflare Access stands in front of `LNB_ADMIN_HOST`. Until it is set, `status` and the status page warn. Other profiles ignore it |
 
 With `cloudflare`, use names one level below your domain, such as `bridge.example.com` and
 `bridge-admin.example.com`: Cloudflare's free certificate covers one level. Every other setting, such as the admin
@@ -112,7 +113,9 @@ No log may hold the query of `/eb/callback`, the path of `/gc/callback/…` or a
 `lnbridge status` and the admin page's status page show, without opening the vault: whether a vault exists, whether a
 phone is paired or shut out, whether a rotation is owed, whether builds are paused or rows left out, and the time of the
 last request that reached each port through the ingress. With `cloudflared` at `fatal` its own log no longer says
-when the tunnel is down; a phone API that has had no request for a long time is the sign.
+when the tunnel is down; a phone API that has had no request for a long time is the sign. In `cloudflare`, until
+`LNB_ACCESS_CONFIRMED` is `1`, they also warn that nothing may guard the admin page: Bridge can't see whether Access is
+there.
 
 ## 7. Disk space
 

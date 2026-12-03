@@ -24,6 +24,9 @@ type statusData struct {
 	LastAdmin    string
 	IngressDown  bool
 	QuietDays    int
+
+	AccessUnconfirmed bool   // cloudflare, and the owner hasn't said Access guards the admin name
+	AdminHost         string // the name Access must guard
 }
 
 // statusPage is the page a signed-in admin lands on.
@@ -48,6 +51,9 @@ func (s *Server) statusPage(w http.ResponseWriter, r *http.Request) {
 		LastAdmin:    ago(rep.LastAdmin, now),
 		IngressDown:  rep.IngressMayBeDown(now),
 		QuietDays:    int(statusreport.QuietPhoneAPI / (24 * time.Hour)),
+
+		AccessUnconfirmed: s.settings.AccessUnconfirmed(),
+		AdminHost:         s.settings.AdminHost,
 	}
 	switch rep.Phone {
 	case statusreport.Paired:
