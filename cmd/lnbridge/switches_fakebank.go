@@ -14,6 +14,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
 
@@ -26,6 +27,7 @@ import (
 //   - test-challenge answers the phone's current challenge, 32 random bytes that stand for one.
 //   - LNB_TEST_CONTROL_DIR puts the control socket in another directory, and LNB_TEST_LISTEN=any
 //     makes front listen on free ports of 127.0.0.1, so tests can run side by side.
+//   - LNB_TEST_DATA and LNB_TEST_IDENTITY put /data and /identity elsewhere.
 //   - The terminal commands test-echo and test-wait exist for the control socket's tests.
 //   - test-work begins work of the kind its body names (sync, command or admin) and ends it after the
 //     time in its last 8 bytes (nanoseconds); the answer is the error, if any.
@@ -128,4 +130,15 @@ func listenAddrs() front.Addrs {
 		return front.Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0", AdminLoopback: "127.0.0.1:0"}
 	}
 	return front.DefaultAddrs
+}
+
+func dataRoot() vaultfs.Root {
+	r := vaultfs.Default
+	if d := os.Getenv("LNB_TEST_DATA"); d != "" {
+		r.Data = d
+	}
+	if d := os.Getenv("LNB_TEST_IDENTITY"); d != "" {
+		r.Identity = d
+	}
+	return r
 }

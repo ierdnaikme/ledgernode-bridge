@@ -128,7 +128,9 @@ const NoBody = -1
 type Route struct {
 	Method  string
 	Pattern string
-	Cap     int64 // the body cap in bytes, or NoBody
+	Cap     int64    // the body cap in bytes, or NoBody
+	Auth    AuthKind // what the route asks of the phone
+	Op      string   // the signed operation, for AuthSigned
 	Handler http.Handler
 }
 
@@ -196,34 +198,22 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// checkBody applies a route's body rules before its handler runs: no body where it takes none, and a
-// declared length within the cap. A body without a declared length is capped as it is read.
-func checkBody(w http.ResponseWriter, r *http.Request, rt *Route) bool {
+// readBody applies a route's body rules: no body where it takes none, and at most its cap, declared
+// or read. It answers the error itself and returns false when the request stops here.
+func readBody(w http.ResponseWriter, r *http.Request, rt *Route) ([]byte, bool) {
 	hasBody := r.ContentLength != 0 || len(r.TransferEncoding) > 0
 	if rt.Cap == NoBody {
 		if hasBody {
 			WriteError(w, api.InvalidRequest)
-			return false
+			return nil, false
 		}
-		return true
+		return nil, true
 	}
 	if r.ContentLength > rt.Cap {
 		WriteError(w, api.PayloadTooLarge)
-		return false
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, rt.Cap)
-	return true
-}
-
-// ReadJSON reads a route's JSON body, already capped by its route. It answers the error itself and
-// returns false when the body can't be used: 413 above the cap, 400 for another content type.
-func ReadJSON(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mt != "application/json" || len(params) > 0 {
-		WriteError(w, api.InvalidRequest)
 		return nil, false
 	}
-	b, err := io.ReadAll(r.Body)
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, rt.Cap))
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
@@ -234,4 +224,10 @@ func ReadJSON(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		return nil, false
 	}
 	return b, true
+}
+
+// jsonType reports whether a request says its body is exactly application/json.
+func jsonType(r *http.Request) bool {
+	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && mt == "application/json" && len(params) == 0
 }

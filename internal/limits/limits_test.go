@@ -115,6 +115,7 @@ func phone(t *testing.T, c *clock) (http.Handler, *Limits) {
 	l := New(c.now)
 	routes := front.Routes()
 	for i := range routes {
+		routes[i].Auth = front.AuthNone
 		routes[i].Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 	}
 	valid := func(r *http.Request) (string, bool) {
@@ -123,7 +124,7 @@ func phone(t *testing.T, c *clock) (http.Handler, *Limits) {
 		}
 		return "", false
 	}
-	return front.PhoneHandler(s, routes, l.PhoneGate(valid)), l
+	return front.PhoneHandler(s, routes, l.PhoneGate(valid), nil), l
 }
 
 func get(h http.Handler, addr, token string) *httptest.ResponseRecorder {

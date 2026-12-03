@@ -64,9 +64,10 @@ func serveMain(stderr io.Writer) int {
 		}
 		logger.Printf("the vault process ended")
 	}
+	auth := front.NewAuth(dataRoot(), logger)
 	f := &front.Front{
 		Settings: settings,
-		Phone:    front.PhoneHandler(settings, front.Routes(), lim.PhoneGate(nil)),
+		Phone:    front.PhoneHandler(settings, front.Routes(), lim.PhoneGate(auth.TokenKey), auth),
 		Admin:    handOverAdmin(sv, lim),
 		Log:      logger,
 	}

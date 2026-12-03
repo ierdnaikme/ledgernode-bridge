@@ -108,14 +108,12 @@ var everyAnswerHeaders = []string{"Cache-Control", "X-Content-Type-Options", "Re
 func echoRoutes() []Route {
 	rs := Routes()
 	for i := range rs {
+		// These tests are about the rules before authentication; auth_test.go covers it.
+		rs[i].Auth = AuthNone
 		if rs[i].Handler == nil {
 			rs[i].Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPost {
-					b, ok := ReadJSON(w, r)
-					if !ok {
-						return
-					}
-					_, _ = fmt.Fprintf(w, "read %d", len(b))
+					_, _ = fmt.Fprintf(w, "read %d", len(Body(r))) //nolint:gosec // a test handler; no browser reads it
 					return
 				}
 				_, _ = fmt.Fprintf(w, "route %s %s %s", r.PathValue("job_id"), r.PathValue("export_id"), Client(r)) //nolint:gosec // a test handler; no browser reads it
@@ -130,7 +128,7 @@ const xff = "X-Forwarded-For"
 func TestHostPerPort(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Caddy)
-	h := PhoneHandler(s, echoRoutes(), nil)
+	h := PhoneHandler(s, echoRoutes(), nil, nil)
 	// Control: the exact name passes.
 	if w := serve(h, request("GET", "bridge.example.com", "/v1/outbox", nil, xff, "192.0.2.1")); w.Code != 200 {
 		t.Fatalf("the phone host: %d %q", w.Code, w.Body.String())
@@ -244,7 +242,7 @@ func TestClientAddressPerProfile(t *testing.T) {
 func TestPhoneRoutesAndErrors(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Cloudflare)
-	h := PhoneHandler(s, echoRoutes(), nil)
+	h := PhoneHandler(s, echoRoutes(), nil, nil)
 	get := func(path string, headers ...string) *httptest.ResponseRecorder {
 		return serve(h, request("GET", "bridge.example.com", path, nil, append([]string{"CF-Connecting-IP", "192.0.2.1"}, headers...)...))
 	}
@@ -296,13 +294,13 @@ func TestPhoneRoutesAndErrors(t *testing.T) {
 	expectError(t, serve(h, request("GET", "bridge.example.com", "/healthz", nil)), api.InvalidRequest)
 	expectError(t, serve(h, request("GET", "localhost", "/healthz", nil)), api.InvalidRequest)
 	// A route not built yet answers 503.
-	expectError(t, serve(PhoneHandler(s, Routes(), nil), request("GET", "bridge.example.com", "/v1/outbox", nil, "CF-Connecting-IP", "192.0.2.1")), api.Unavailable)
+	expectError(t, serve(PhoneHandler(s, Routes(), nil, nil), request("GET", "bridge.example.com", "/eb/callback", nil, "CF-Connecting-IP", "192.0.2.1")), api.Unavailable)
 }
 
 func TestDuplicateHeaders(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Caddy)
-	h := PhoneHandler(s, echoRoutes(), nil)
+	h := PhoneHandler(s, echoRoutes(), nil, nil)
 	for _, name := range []string{"Content-Type", "Authorization", "Idempotency-Key", "Range", "X-LNB-Signature"} {
 		// Control: once passes.
 		if w := serve(h, request("GET", "bridge.example.com", "/v1/outbox", nil, xff, "192.0.2.1", name, "a")); w.Code != 200 {
@@ -328,7 +326,7 @@ func TestDuplicateHeaders(t *testing.T) {
 func TestBodies(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Caddy)
-	h := PhoneHandler(s, echoRoutes(), nil)
+	h := PhoneHandler(s, echoRoutes(), nil, nil)
 	post := func(path string, body []byte, chunked bool, headers ...string) *httptest.ResponseRecorder {
 		r := request("POST", "bridge.example.com", path, bytes.NewReader(body), append([]string{xff, "192.0.2.1", "Content-Type", "application/json"}, headers...)...)
 		if chunked {
@@ -387,7 +385,7 @@ func startFront(t *testing.T, profile Profile, loopback bool) running {
 	s := settings(t, profile)
 	s.AdminLoopback = loopback
 	buf := &syncBuffer{}
-	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil), Log: log.New(buf, "front: ", 0)}
+	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil, nil), Log: log.New(buf, "front: ", 0)}
 	lns, err := f.Listen(Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0", AdminLoopback: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
@@ -468,7 +466,7 @@ func TestAdminConnectionHandedOverUnread(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Caddy)
 	got := make(chan string, 1)
-	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil), Admin: func(_ context.Context, file *os.File, port Port) error {
+	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil, nil), Admin: func(_ context.Context, file *os.File, port Port) error {
 		c, err := net.FileConn(file)
 		if err != nil {
 			return err
@@ -541,7 +539,7 @@ func TestNoRequestHeaderInLog(t *testing.T) {
 func TestAdminLimitAnswer(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Caddy)
-	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil), Admin: func(context.Context, *os.File, Port) error {
+	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil, nil), Admin: func(context.Context, *os.File, Port) error {
 		return &Refused{RetryAfter: 2500 * time.Millisecond}
 	}}
 	lns, err := f.Listen(Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0"})

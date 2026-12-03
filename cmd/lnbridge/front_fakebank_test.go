@@ -88,8 +88,8 @@ func TestServeLimitsStrangers(t *testing.T) {
 		return resp.StatusCode
 	}
 	for i := range 30 {
-		// The route isn't built yet, which answers 503; the limit is what this test is about.
-		if s := status(); s != 503 {
+		// No vault, so no phone: 401. The limit is what this test is about.
+		if s := status(); s != 401 {
 			t.Fatalf("request %d: %d", i+1, s)
 		}
 	}

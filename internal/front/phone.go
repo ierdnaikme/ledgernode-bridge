@@ -1,7 +1,6 @@
 package front
 
 import (
-	"context"
 	"net/http"
 	"sort"
 	"strings"
@@ -19,16 +18,27 @@ func Routes() []Route {
 	return []Route{
 		{Method: http.MethodGet, Pattern: "/healthz", Cap: NoBody, Handler: http.HandlerFunc(health)},
 		{Method: http.MethodPost, Pattern: "/v1/pair/complete", Cap: 2 << 10},
-		{Method: http.MethodGet, Pattern: "/v1/sync/challenge", Cap: NoBody},
-		{Method: http.MethodPost, Pattern: "/v1/sync", Cap: 8 << 10},
-		{Method: http.MethodGet, Pattern: "/v1/sync/{job_id}", Cap: NoBody},
-		{Method: http.MethodGet, Pattern: "/v1/outbox", Cap: NoBody},
-		{Method: http.MethodGet, Pattern: "/v1/outbox/{export_id}", Cap: NoBody},
-		{Method: http.MethodPost, Pattern: "/v1/outbox/{export_id}/ack", Cap: 1 << 10},
-		{Method: http.MethodPost, Pattern: "/v1/outbox/{export_id}/reject", Cap: 32 << 10},
+		{Method: http.MethodGet, Pattern: "/v1/sync/challenge", Cap: NoBody, Auth: AuthToken},
+		{Method: http.MethodPost, Pattern: "/v1/sync", Cap: 8 << 10, Auth: AuthSigned, Op: wire.OpSync},
+		{Method: http.MethodGet, Pattern: "/v1/sync/{job_id}", Cap: NoBody, Auth: AuthToken},
+		{Method: http.MethodGet, Pattern: "/v1/outbox", Cap: NoBody, Auth: AuthToken},
+		{Method: http.MethodGet, Pattern: "/v1/outbox/{export_id}", Cap: NoBody, Auth: AuthToken},
+		{Method: http.MethodPost, Pattern: "/v1/outbox/{export_id}/ack", Cap: 1 << 10, Auth: AuthSigned, Op: wire.OpAck},
+		{Method: http.MethodPost, Pattern: "/v1/outbox/{export_id}/reject", Cap: 32 << 10, Auth: AuthSigned, Op: wire.OpReject},
 		{Method: http.MethodGet, Pattern: "/eb/callback", Cap: NoBody},
 		{Method: http.MethodGet, Pattern: "/gc/callback/{state}", Cap: NoBody},
 	}
+}
+
+// SetHandler gives the route with this method and pattern its handler.
+func SetHandler(routes []Route, method, pattern string, h http.Handler) {
+	for i := range routes {
+		if routes[i].Method == method && routes[i].Pattern == pattern {
+			routes[i].Handler = h
+			return
+		}
+	}
+	panic("front: no route " + method + " " + pattern)
 }
 
 // health never starts a vault process.
@@ -49,8 +59,9 @@ func Client(r *http.Request) string {
 type Gatekeeper func(w http.ResponseWriter, r *http.Request, client string) bool
 
 // PhoneHandler serves 8787. In order: the answer headers, the Host, duplicate headers, the client
-// address, the gatekeeper, the route (404, 405 with Allow), the body rules, then the route's handler.
-func PhoneHandler(s Settings, routes []Route, gate Gatekeeper) http.Handler {
+// address, the gatekeeper, the route (404, 405 with Allow), the token and the revoke marker (401), the
+// body rules (400, 413), the signature (401), the body's type (400), then the route's handler.
+func PhoneHandler(s Settings, routes []Route, gate Gatekeeper, auth *Auth) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		SetHeaders(w.Header())
 		path := r.URL.Path
@@ -68,7 +79,7 @@ func PhoneHandler(s Settings, routes []Route, gate Gatekeeper) http.Handler {
 			WriteError(w, api.InvalidRequest)
 			return
 		}
-		r = r.WithContext(context.WithValue(r.Context(), clientKey{}, client))
+		r = withValue(r, clientKey{}, client)
 		if gate != nil && !gate(w, r, client) {
 			return
 		}
@@ -86,8 +97,32 @@ func PhoneHandler(s Settings, routes []Route, gate Gatekeeper) http.Handler {
 		for k, v := range vals {
 			r.SetPathValue(k, v)
 		}
-		if !checkBody(w, r, rt) {
+		var phone *Phone
+		if rt.Auth != AuthNone {
+			ok := false
+			if auth != nil {
+				phone, ok = auth.Phone(r)
+			}
+			if !ok {
+				WriteError(w, api.Unauthorized)
+				return
+			}
+			r = withValue(r, phoneKey{}, phone)
+		}
+		body, ok := readBody(w, r, rt)
+		if !ok {
 			return
+		}
+		if rt.Auth == AuthSigned && !phone.Verify(r, rt.Op, body) {
+			WriteError(w, api.Unauthorized)
+			return
+		}
+		if rt.Cap != NoBody {
+			if !jsonType(r) {
+				WriteError(w, api.InvalidRequest)
+				return
+			}
+			r = withValue(r, bodyKey{}, body)
 		}
 		if rt.Handler == nil {
 			WriteError(w, api.Unavailable)

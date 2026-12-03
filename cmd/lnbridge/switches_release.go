@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
 
@@ -19,3 +20,5 @@ func testCommand(string) bool { return false }
 func addTestCommands(map[string]control.Command) {}
 
 func listenAddrs() front.Addrs { return front.DefaultAddrs }
+
+func dataRoot() vaultfs.Root { return vaultfs.Default }
