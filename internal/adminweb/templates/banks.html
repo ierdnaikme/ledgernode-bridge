@@ -1,0 +1,49 @@
+{{define "page-banks-connect"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if .NoProvider}}
+<div class="banner" role="status">{{template "i-alert"}}<div class="banner-text"><span>No bank provider is set up yet. Set up <a href="/ui/eb">Enable Banking</a> first.</span></div></div>
+{{else}}
+<section class="card"><div class="card-body">
+  <p class="lede">Choose the country, then the bank. You log in to the bank in this browser; your phone never starts or renews a connection.</p>
+  <form class="inline-form" method="get" action="/ui/banks/connect">
+    <div class="field">
+      <label for="country">Country</label>
+      <input id="country" class="code-entry" name="country" value="{{.Country}}" maxlength="2" minlength="2" pattern="[A-Za-z]{2}" placeholder="LU" autocapitalize="characters" required>
+    </div>
+    {{if .ConnectionID}}<input type="hidden" name="connection_id" value="{{.ConnectionID}}">{{end}}
+    <button {{if .Banks}}class="secondary" {{end}}type="submit">List banks</button>
+  </form>
+  <p class="hint">Two letters, for example LU, DE or FR.</p>
+  {{if .Banks}}
+  <form method="post" action="/ui/banks/connect">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+    <input type="hidden" name="country" value="{{.Country}}">
+    {{if .ConnectionID}}<input type="hidden" name="connection_id" value="{{.ConnectionID}}">{{end}}
+    <div class="field">
+      <label for="bank-name">Bank</label>
+      <span class="select"><select id="bank-name" name="bank_name" required>
+        {{range .Banks}}<option value="{{.Value}}">{{.Name}}{{if .BusinessOnly}} (business accounts only){{end}}</option>{{end}}
+      </select>{{template "i-chevron"}}</span>
+    </div>
+    <div class="form-actions"><button class="lg" type="submit">{{if .ConnectionID}}Renew at the bank{{else}}Connect at the bank{{end}}</button></div>
+  </form>
+  {{end}}
+</div></section>
+{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}
+
+{{define "page-banks-continue"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+<section class="card"><div class="card-body status-card">
+  <div class="status-mark accent">{{template "i-bank"}}</div>
+  <div>
+    <p class="lede">{{if .Renewal}}Renew{{else}}Connect{{end}} {{.BankName}} through {{.ProviderName}}. Log in at the bank in this browser, and confirm there rather than in the bank's app.</p>
+    <p>The bank then sends you to a Bridge page on {{.PhoneHost}}. Come back to this admin page afterwards to see the bank listed. This session stays open until {{.ExpiresAt}} while you are at the bank.</p>
+  </div>
+  <div class="actions"><a class="btn lg" href="{{.URL}}" rel="noreferrer">Continue at the bank{{template "i-external"}}</a></div>
+</div></section>
+{{end}}
+{{template "shell-close" .}}{{end}}

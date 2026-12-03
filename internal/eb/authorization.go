@@ -12,14 +12,26 @@ import (
 )
 
 // AuthorizationStart carries the bank URL the admin browser opens next. The one-use state lives
-// only in connector state; it is never rendered.
+// only in connector state; it is never rendered. StateDigest names it, so the admin session that
+// started the authorization can hold it.
 type AuthorizationStart struct {
-	URL        string
-	BankName   string
-	Country    string
-	AccessType string
-	Renewal    bool
-	ExpiresAt  time.Time
+	URL         string
+	BankName    string
+	Country     string
+	AccessType  string
+	Renewal     bool
+	ExpiresAt   time.Time
+	StateDigest [32]byte
+}
+
+// StateDigest is the digest a callback's state is held under, or false for a value no
+// authorization could have started with.
+func StateDigest(state string) ([32]byte, bool) {
+	raw, err := decodeToken(state, stateBytes)
+	if err != nil {
+		return [32]byte{}, false
+	}
+	return tokenDigest(raw), true
 }
 
 // AuthorizationResult summarizes a completed callback for the constant success page. It carries
@@ -118,12 +130,13 @@ func (s *Service) startAuthorization(ctx context.Context, bankName, country, con
 	}
 
 	return AuthorizationStart{
-		URL:        authorizationURL,
-		BankName:   bankName,
-		Country:    country,
-		AccessType: accessType,
-		Renewal:    connection != nil,
-		ExpiresAt:  expiresAt,
+		URL:         authorizationURL,
+		BankName:    bankName,
+		Country:     country,
+		AccessType:  accessType,
+		Renewal:     connection != nil,
+		ExpiresAt:   expiresAt,
+		StateDigest: digest,
 	}, nil
 }
 

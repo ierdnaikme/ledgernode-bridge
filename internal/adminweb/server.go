@@ -69,6 +69,7 @@ type Server struct {
 
 	csrf     bootCSRF
 	sessions *sessionStore
+	links    *bankLinks
 	mux      *http.ServeMux
 
 	ln     *chanListener
@@ -114,6 +115,7 @@ func New(cfg Config) (*Server, error) {
 		banks:    cfg.Providers,
 		csrf:     csrf,
 		sessions: newSessionStore(),
+		links:    newBankLinks(),
 		mux:      http.NewServeMux(),
 		ln:       newChanListener(),
 		served:   make(chan struct{}),

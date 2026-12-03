@@ -126,6 +126,8 @@ func (s *Server) registerPages() {
 	s.Register("GET /ui/eb/replace", http.HandlerFunc(s.ebReplaceGet))
 	s.Register("POST /ui/eb/app", http.HandlerFunc(s.ebAppPost))
 	s.Register("POST /ui/eb/check", http.HandlerFunc(s.ebCheckPost))
+	s.Register("GET /ui/banks/connect", http.HandlerFunc(s.banksConnectGet))
+	s.Register("POST /ui/banks/connect", http.HandlerFunc(s.banksConnectPost))
 }
 
 func emptyPage(sec section) http.HandlerFunc {

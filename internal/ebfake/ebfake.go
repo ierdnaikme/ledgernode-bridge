@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -27,7 +28,9 @@ type Server struct {
 	sessions map[string]*session // by session id
 	accounts map[string]*Account // by uid
 	failures map[string]failure  // by path prefix
-	requests []string            // "METHOD /path" of every request
+	banks    []Bank
+	auths    []Authorization
+	requests []string // "METHOD /path" of every request
 }
 
 // Account is an account the fake bank holds: what a session lists, its rows and its balance.
@@ -48,6 +51,25 @@ type Row struct {
 	Debit      bool
 	Payee      string
 	Remittance []string
+}
+
+// Bank is one entry of the catalog.
+type Bank struct {
+	Name    string
+	Country string
+	// ConsentSeconds is the bank's maximum consent validity; 0 publishes none.
+	ConsentSeconds int64
+	// Accounts are what a session at this bank shares once the person logs in.
+	Accounts []*Account
+}
+
+// Authorization is one authorization Bridge started: what it asked for.
+type Authorization struct {
+	Bank        string
+	Country     string
+	State       string
+	RedirectURL string
+	ValidUntil  string
 }
 
 type session struct {
@@ -72,6 +94,8 @@ func New() *Server {
 		failures: map[string]failure{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /application", s.application)
+	mux.HandleFunc("GET /aspsps", s.aspsps)
+	mux.HandleFunc("POST /auth", s.auth)
 	mux.HandleFunc("GET /sessions/{id}", s.sessionDetails)
 	mux.HandleFunc("GET /accounts/{uid}/transactions", s.transactions)
 	mux.HandleFunc("GET /accounts/{uid}/balances", s.balances)
@@ -111,6 +135,67 @@ func (s *Server) Requests() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.requests...)
+}
+
+// AddBank adds a bank to the catalog.
+func (s *Server) AddBank(b Bank) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.banks = append(s.banks, b)
+}
+
+// Authorizations returns every authorization started so far.
+func (s *Server) Authorizations() []Authorization {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Authorization(nil), s.auths...)
+}
+
+func (s *Server) aspsps(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authorize(w, r); !ok {
+		return
+	}
+	country := r.URL.Query().Get("country")
+	s.mu.Lock()
+	out := []map[string]any{}
+	for _, b := range s.banks {
+		if country == "" || b.Country == country {
+			e := map[string]any{"name": b.Name, "country": b.Country, "psu_types": []string{"personal"}}
+			if b.ConsentSeconds > 0 {
+				e["maximum_consent_validity"] = b.ConsentSeconds
+			}
+			out = append(out, e)
+		}
+	}
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"aspsps": out})
+}
+
+func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authorize(w, r); !ok {
+		return
+	}
+	var req struct {
+		Access struct {
+			ValidUntil string `json:"valid_until"`
+		} `json:"access"`
+		ASPSP struct {
+			Name    string `json:"name"`
+			Country string `json:"country"`
+		} `json:"aspsp"`
+		State       string `json:"state"`
+		RedirectURL string `json:"redirect_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.State == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "WRONG_REQUEST_PARAMETERS"})
+		return
+	}
+	s.mu.Lock()
+	s.auths = append(s.auths, Authorization{Bank: req.ASPSP.Name, Country: req.ASPSP.Country, State: req.State,
+		RedirectURL: req.RedirectURL, ValidUntil: req.Access.ValidUntil})
+	n := len(s.auths)
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"url": "https://bank.example.net/login/" + strconv.Itoa(n)})
 }
 
 // AddSession makes a session that shares the accounts, as a completed authorization would.
