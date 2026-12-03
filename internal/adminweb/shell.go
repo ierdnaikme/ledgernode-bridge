@@ -109,6 +109,7 @@ func (s *Server) registerPages() {
 		"outbox":   s.outboxGet,
 		"eb":       s.ebGet,
 		"banks":    s.banksGet,
+		"gc":       s.gcGet,
 	}
 	for _, sec := range sections {
 		if sec.Path == "/ui/" {
@@ -131,6 +132,9 @@ func (s *Server) registerPages() {
 	s.Register("POST /ui/banks/connect", http.HandlerFunc(s.banksConnectPost))
 	s.Register("GET /ui/banks/disconnect", http.HandlerFunc(s.banksDisconnectGet))
 	s.Register("POST /ui/banks/disconnect", http.HandlerFunc(s.banksDisconnectPost))
+	s.Register("POST /ui/gc/check", http.HandlerFunc(s.gcCheckPost))
+	s.Register("GET /ui/gc/destroy", http.HandlerFunc(s.gcDestroyGet))
+	s.Register("POST /ui/gc/destroy", http.HandlerFunc(s.gcDestroyPost))
 }
 
 func emptyPage(sec section) http.HandlerFunc {
