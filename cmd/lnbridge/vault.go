@@ -58,7 +58,8 @@ func vaultMain(stderr io.Writer) int {
 	}
 	window := pairing.NewWindow(life, s, nil)
 	s.Handle(pairing.KindComplete, window.Handle)
-	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: settings.PhoneHost}
+	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: settings.PhoneHost,
+		Providers: providerConfig(settings.PhoneHost)}
 	s.Handle(control.KindCommand, control.Handler(life, commandsOf(env), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)
@@ -86,6 +87,7 @@ func commandsOf(env commands.Env) map[string]control.Command {
 	m := map[string]control.Command{
 		"setup":            commands.Setup(env),
 		"pair":             commands.Pair(env),
+		"gocardless":       commands.GoCardless(env),
 		"rotate":           commands.Rotate(env),
 		"recovery-code":    commands.RecoveryCode(env),
 		"reset-passphrase": commands.ResetPassphrase(env),

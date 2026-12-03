@@ -12,6 +12,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/pairing"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
@@ -34,6 +35,8 @@ type Env struct {
 	// Pairing is the window `pair` opens; PhoneHost is the phone API's name the QR carries.
 	Pairing   *pairing.Window
 	PhoneHost string
+	// Providers configures the bank providers' services, for `gocardless`.
+	Providers providers.Config
 	Now       func() time.Time
 }
 

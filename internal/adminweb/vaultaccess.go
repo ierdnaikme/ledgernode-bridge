@@ -76,6 +76,7 @@ func (s *Server) withProvidersWaiting(ctx context.Context, wait time.Duration, s
 		if err != nil {
 			return err
 		}
+		defer set.Close()
 		return fn(ctx, v, set)
 	})
 }

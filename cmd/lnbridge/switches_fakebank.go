@@ -37,7 +37,7 @@ import (
 //     makes front listen on free ports of 127.0.0.1, so tests can run side by side.
 //   - LNB_TEST_DATA and LNB_TEST_IDENTITY put /data and /identity elsewhere.
 //   - LNB_TEST_EB_API names a fake of Enable Banking's API: syncs and the admin page then use the real
-//     provider clients against it instead of the fake bank.
+//     provider clients against it instead of the fake bank. LNB_TEST_GC_API names one of GoCardless's.
 //   - LNB_TEST_SCENARIO names the fake bank's scenario a sync fetches from (default small). While the
 //     file LNB_TEST_SLOW_FILE names exists, each fetch of an account's rows waits for it to go.
 //   - The terminal commands test-echo and test-wait exist for the control socket's tests.
@@ -208,10 +208,11 @@ func banks(phoneHost string) vaultproc.Banks {
 	}
 }
 
-// providerConfig is how this build reaches the providers: LNB_TEST_EB_API, when set, names a fake of
-// Enable Banking's API.
+// providerConfig is how this build reaches the providers: LNB_TEST_EB_API and LNB_TEST_GC_API, when
+// set, name fakes of Enable Banking's and GoCardless's APIs.
 func providerConfig(phoneHost string) providers.Config {
-	return providers.Config{PhoneHost: phoneHost, EnableBankingAPI: os.Getenv("LNB_TEST_EB_API")}
+	return providers.Config{PhoneHost: phoneHost, EnableBankingAPI: os.Getenv("LNB_TEST_EB_API"),
+		GoCardlessAPI: os.Getenv("LNB_TEST_GC_API")}
 }
 
 // slowSource waits while a file exists, so a test can stop a vault process in the middle of a fetch.
