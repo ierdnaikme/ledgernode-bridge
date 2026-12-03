@@ -6,10 +6,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 )
 
 const (
@@ -18,6 +22,26 @@ const (
 	testOrigin   = "https://bridge-admin.example.com"
 	testClientIP = "198.51.100.10"
 )
+
+// derived caches each test vault's derived passphrase credential: Argon2id at its full cost runs
+// once per vault rather than at every open a test makes.
+var derived sync.Map // vaultfs.Root -> vault.Credential
+
+// openTestVault opens the vault at root with the test passphrase.
+func openTestVault(t *testing.T, root vaultfs.Root) (*vault.Session, error) {
+	t.Helper()
+	c, ok := derived.Load(root)
+	if !ok {
+		cred, err := vault.PreparePassphrase(root, []byte(testPass))
+		if err != nil {
+			return nil, err
+		}
+		c, _ = derived.LoadOrStore(root, cred)
+	}
+	cred := c.(vault.Credential)
+	cred.Secret = append([]byte(nil), cred.Secret...)
+	return vault.Open(context.Background(), root, cred, time.Now())
+}
 
 // admin is a signed-in browser against one test server.
 type admin struct {

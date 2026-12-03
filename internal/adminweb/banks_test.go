@@ -42,7 +42,7 @@ func bankServer(t *testing.T) (*Server, *admin, *ebfake.Server, *fakeClock) {
 	fake := ebfake.New()
 	t.Cleanup(fake.Close)
 	fake.AddBank(ebfake.Bank{Name: "Example Bank", Country: "LU"})
-	srv, _, _ := newTestServerWith(t, root, clk, limits.New(clk.Now), Config{Providers: providers.Config{EnableBankingAPI: fake.URL()}})
+	srv, _, _ := newTestServerWith(t, root, clk, limits.New(clk.Now), Config{Providers: providers.Config{EnableBankingAPI: fake.URL(), EnableBankingKeyBits: 2048}})
 	a := signIn(t, srv.Handler(front.AdminPort), testPass)
 	setUpEnableBanking(t, a, fake)
 	return srv, a, fake, clk

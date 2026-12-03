@@ -9,7 +9,6 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/ebfake"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 )
 
 var exampleAccounts = []*ebfake.Account{
@@ -45,7 +44,7 @@ func callback(t *testing.T, srv *Server, cb link.Callback) {
 func connections(t *testing.T, srv *Server) int {
 	t.Helper()
 	ctx := context.Background()
-	v, err := vault.Open(ctx, srv.root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, srv.root)
 	if err != nil {
 		t.Fatal(err)
 	}

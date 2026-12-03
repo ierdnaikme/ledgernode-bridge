@@ -34,9 +34,6 @@ var ErrKeyExists = errors.New("an Enable Banking key exists already")
 // ErrNoKey is an application id typed before any key was made.
 var ErrNoKey = errors.New("no Enable Banking key has been made")
 
-// keyBits is MadeKeyBits; tests make smaller keys.
-var keyBits = MadeKeyBits
-
 // MadeKey is the public side of the key Bridge made.
 type MadeKey struct {
 	Fingerprint  string // SHA-256 of the public key's DER, in hex
@@ -74,7 +71,7 @@ func (s *Service) MakeKey(ctx context.Context, replace bool) (MadeKey, error) {
 	if current != nil && !replace {
 		return MadeKey{}, ErrKeyExists
 	}
-	key, err := rsa.GenerateKey(rand.Reader, keyBits)
+	key, err := rsa.GenerateKey(rand.Reader, s.keyBits)
 	if err != nil {
 		return MadeKey{}, fmt.Errorf("make the Enable Banking key: %w", err)
 	}

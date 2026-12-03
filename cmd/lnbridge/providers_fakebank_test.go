@@ -40,7 +40,7 @@ func enableBankingInstallation(t *testing.T, fake *ebfake.Server, n int, before 
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := providers.New(s.DB().DB, providers.Config{PhoneHost: "bridge.example.com", EnableBankingAPI: fake.URL()})
+	set, err := providers.New(s.DB().DB, providers.Config{PhoneHost: "bridge.example.com", EnableBankingAPI: fake.URL(), EnableBankingKeyBits: 2048})
 	if err != nil {
 		t.Fatal(err)
 	}

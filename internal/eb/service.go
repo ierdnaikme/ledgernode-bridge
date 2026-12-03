@@ -46,6 +46,9 @@ type Config struct {
 	// CallbackBaseURL is where Enable Banking sends the browser back, without a path: Bridge's phone
 	// name over https. Empty reads the connector_base_url setting, as ln-connector did.
 	CallbackBaseURL string
+	// KeyBits is the size of the RSA key MakeKey makes; zero is MadeKeyBits. Only tests set it, to
+	// spend less time; it is never below 2048.
+	KeyBits int
 }
 
 // KeyStore is where the Enable Banking application key rests, selected by fingerprint.
@@ -70,6 +73,7 @@ type Service struct {
 	credentials     sync.RWMutex
 	lifecycle       *banking.Lifecycle
 	callbackBase    string
+	keyBits         int
 }
 
 type lockedReader struct {
@@ -113,6 +117,10 @@ func NewService(database *sql.DB, dataDirectory string, config Config) (*Service
 		consentFallback: config.ConsentFallback,
 		lifecycle:       config.Lifecycle,
 		callbackBase:    config.CallbackBaseURL,
+		keyBits:         max(config.KeyBits, 2048),
+	}
+	if config.KeyBits == 0 {
+		service.keyBits = MadeKeyBits
 	}
 	var expected *keys.Fingerprint
 	ctx := context.Background()

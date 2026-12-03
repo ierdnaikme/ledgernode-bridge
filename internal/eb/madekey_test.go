@@ -19,7 +19,7 @@ func madeKeyService(t *testing.T, db *sql.DB, fake *ebfake.Server) *Service {
 	t.Helper()
 	now := func() time.Time { return testNow }
 	s, err := NewService(db, "", Config{Now: now, APIBaseURL: fake.URL(), HTTPClient: &http.Client{Timeout: 5 * time.Second},
-		KeyStore: keys.NewProtectedEnableBankingKeys(db, now), CallbackBaseURL: "https://bridge.example.com"})
+		KeyStore: keys.NewProtectedEnableBankingKeys(db, now), CallbackBaseURL: "https://bridge.example.com", KeyBits: 2048})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,8 +30,6 @@ func TestMadeKeyIsBridgesOwnAndOnlyItsPublicHalfLeaves(t *testing.T) {
 	if MadeKeyBits != 4096 {
 		t.Fatalf("Bridge makes %d-bit keys, want 4096", MadeKeyBits)
 	}
-	keyBits = 2048 // faster; the size is pinned above
-	t.Cleanup(func() { keyBits = MadeKeyBits })
 	ctx := context.Background()
 	db, err := statetest.Open(t.TempDir())
 	if err != nil {
@@ -41,6 +39,12 @@ func TestMadeKeyIsBridgesOwnAndOnlyItsPublicHalfLeaves(t *testing.T) {
 	fake := ebfake.New()
 	t.Cleanup(fake.Close)
 	s := madeKeyService(t, db, fake)
+	for set, want := range map[int]int{0: 4096, 1024: 2048, 2048: 2048} {
+		x, err := NewService(db, "", Config{KeyStore: keys.NewProtectedEnableBankingKeys(db, nil), KeyBits: set})
+		if err != nil || x.keyBits != want {
+			t.Fatalf("KeyBits %d makes %d-bit keys, want %d (%v)", set, x.keyBits, want, err)
+		}
+	}
 
 	if _, ok, err := s.Key(ctx); ok || err != nil {
 		t.Fatalf("a new database has a key: %v %v", ok, err)

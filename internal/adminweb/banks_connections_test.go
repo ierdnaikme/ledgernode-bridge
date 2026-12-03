@@ -7,11 +7,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/ebfake"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 )
 
 var connectionIDRE = regexp.MustCompile(`name="connection_id" value="([0-9a-f-]{36})"`)
@@ -36,7 +34,7 @@ func connect(t *testing.T, srv *Server, a *admin, fake *ebfake.Server, form url.
 func accountKeys(t *testing.T, srv *Server) (keys []string, session string) {
 	t.Helper()
 	ctx := context.Background()
-	v, err := vault.Open(ctx, srv.root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, srv.root)
 	if err != nil {
 		t.Fatal(err)
 	}

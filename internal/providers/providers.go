@@ -27,6 +27,9 @@ type Config struct {
 	HTTPClient *http.Client
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// EnableBankingKeyBits is the size of the key the Enable Banking page makes; zero is 4096. Only
+	// tests set it.
+	EnableBankingKeyBits int
 }
 
 // CallbackBase is the address the banks send the browser back to, without a path.
@@ -57,6 +60,7 @@ func New(db *sql.DB, cfg Config) (*Set, error) {
 		KeyStore:        keys.NewProtectedEnableBankingKeys(db, now),
 		Lifecycle:       lifecycle,
 		CallbackBaseURL: cfg.CallbackBase(),
+		KeyBits:         cfg.EnableBankingKeyBits,
 	})
 	if err != nil {
 		return nil, err

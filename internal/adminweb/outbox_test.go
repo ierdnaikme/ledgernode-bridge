@@ -5,12 +5,10 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/outbox"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
 )
@@ -19,7 +17,7 @@ import (
 func inVault(t *testing.T, root vaultfs.Root, stmts ...string) {
 	t.Helper()
 	ctx := context.Background()
-	v, err := vault.Open(ctx, root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, root)
 	if err != nil {
 		t.Fatal(err)
 	}

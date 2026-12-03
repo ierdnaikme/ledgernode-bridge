@@ -25,7 +25,7 @@ import (
 func realBanks(t *testing.T, v *pairedVault, fake *ebfake.Server, rows int) providers.Config {
 	t.Helper()
 	ctx := context.Background()
-	cfg := providers.Config{PhoneHost: "bridge.example.com", EnableBankingAPI: fake.URL()}
+	cfg := providers.Config{PhoneHost: "bridge.example.com", EnableBankingAPI: fake.URL(), EnableBankingKeyBits: 2048}
 	s, err := vault.Open(ctx, v.root, vault.Passphrase(testPassphrase), time.Now())
 	if err != nil {
 		t.Fatal(err)

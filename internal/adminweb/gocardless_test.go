@@ -10,7 +10,6 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/gcfake"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 )
 
@@ -23,7 +22,7 @@ const (
 func installGoCardless(t *testing.T, root vaultfs.Root, fake *gcfake.Server) {
 	t.Helper()
 	ctx := context.Background()
-	v, err := vault.Open(ctx, root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +87,7 @@ func TestGoCardlessCheckAndDestroy(t *testing.T) {
 		t.Fatalf("destroy: %q", body)
 	}
 	ctx := context.Background()
-	v, err := vault.Open(ctx, root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, root)
 	if err != nil {
 		t.Fatal(err)
 	}

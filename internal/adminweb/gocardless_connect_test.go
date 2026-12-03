@@ -14,7 +14,6 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 )
 
 var gcLinkRE = regexp.MustCompile(`href="(https://bank\.example\.net/gc/req-\d+)"`)
@@ -60,7 +59,7 @@ func startGC(t *testing.T, a *admin, fake *gcfake.Server, form url.Values) strin
 func gcConnections(t *testing.T, srv *Server) int {
 	t.Helper()
 	ctx := context.Background()
-	v, err := vault.Open(ctx, srv.root, vault.Passphrase([]byte(testPass)), time.Now())
+	v, err := openTestVault(t, srv.root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +153,7 @@ func TestBothProvidersOfferAChoice(t *testing.T) {
 	ebf := ebfake.New()
 	t.Cleanup(ebf.Close)
 	srv, _, _ := newTestServerWith(t, root, clk, limits.New(clk.Now),
-		Config{Providers: providers.Config{GoCardlessAPI: gc.URL(), EnableBankingAPI: ebf.URL()}})
+		Config{Providers: providers.Config{GoCardlessAPI: gc.URL(), EnableBankingAPI: ebf.URL(), EnableBankingKeyBits: 2048}})
 	a := signIn(t, srv.Handler(front.AdminPort), testPass)
 	setUpEnableBanking(t, a, ebf)
 	body := a.get("/ui/banks/connect").Body.String()
