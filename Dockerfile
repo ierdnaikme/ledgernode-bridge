@@ -47,6 +47,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     && mkdir -p /out/data /out/identity \
     && chmod 0700 /out/data /out/identity
 
+# The licences that travel with the binary. The collector stops the build if a linked Go module has
+# no licence text, so a new dependency can't ship without one.
+COPY scripts/collect-go-licenses.sh ./scripts/
+COPY THIRD_PARTY_NOTICES.md LICENSE /out/notices/
+COPY licenses/ /out/notices/licenses/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    cp /usr/local/go/LICENSE "/out/notices/licenses/Go-$(go env GOVERSION | sed 's/^go//')-LICENSE.txt" \
+    && bash ./scripts/collect-go-licenses.sh /out/notices/go-modules
+
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de AS runtime
 
 ARG VERSION
@@ -65,6 +74,7 @@ LABEL org.opencontainers.image.title="LedgerNode Bridge" \
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --from=build --chown=65532:65532 /out/identity /identity
+COPY --from=build /out/notices/ /usr/share/doc/lnbridge/
 COPY --from=build --chmod=0111 /out/lnbridge /usr/local/bin/lnbridge
 
 USER 65532:65532
