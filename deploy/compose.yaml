@@ -59,6 +59,50 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  # Tailscale Serve: https on 443 to the phone API and on 8443 to the admin page, on the tailnet
+  # only. Funnel stays off. The node is named by TS_HOSTNAME, not by the container's hostname: a
+  # container named "bridge" would resolve the core's name to itself.
+  tailscale:
+    image: tailscale/tailscale:v1.104.2@sha256:b11583ad2e93e4671128538c88cf11f460444a5d7e449311dd1933a400ab849d
+    profiles:
+      - tailscale
+    container_name: bridge-tailscale
+    environment:
+      TS_ACCEPT_DNS: "false"
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_HOSTNAME: bridge
+      TS_KUBE_SECRET: ""
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      # A directory, so Serve sees the file change when it is replaced.
+      - ./tailscale:/config:ro
+    networks:
+      - core
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /var/run/tailscale:size=16m,mode=0755
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1:9002/healthz
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
 networks:
   # Holds only the core and the ingress. It is not internal, because the core must reach the banks'
   # providers.
@@ -68,3 +112,4 @@ networks:
 volumes:
   data:
   identity:
+  tailscale-state:

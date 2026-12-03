@@ -224,3 +224,169 @@ func TestEnvExampleListsEveryVariable(t *testing.T) {
 		}
 	}
 }
+
+// profiles maps each ingress profile to its service.
+var profiles = map[string]string{"tailscale": "tailscale", "cloudflare": "cloudflared", "caddy": "caddy"}
+
+var digest = regexp.MustCompile(`^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$`)
+
+// ingressRules lists every rule an ingress service breaks: one profile each, pinned by digest, on the
+// private network only, hardened like the core. Only Caddy publishes ports.
+func ingressRules(c tree, profile string) []string {
+	var bad []string
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	name := profiles[profile]
+	s := service(c, name)
+	if s == nil {
+		return []string{"no " + name + " service"}
+	}
+	if v := list(s["profiles"]); !slices.Equal(v, []string{profile}) {
+		fail("%s must run only in the %s profile, not %v", name, profile, v)
+	}
+	if img, _ := s["image"].(string); !digest.MatchString(img) {
+		fail("%s's image must be pinned by digest, not %q", name, img)
+	}
+	if _, ok := s["build"]; ok {
+		fail("%s must not be built here", name)
+	}
+	if v := list(s["networks"]); !slices.Equal(v, []string{"core"}) {
+		fail("%s is on the private network only, not %v", name, v)
+	}
+	for _, key := range []string{"network_mode", "privileged", "cap_add", "devices", "pid", "ipc", "hostname"} {
+		if _, ok := s[key]; ok {
+			fail("%s must not set %s", name, key)
+		}
+	}
+	if s["read_only"] != true {
+		fail("%s's root is read-only", name)
+	}
+	if v := list(s["cap_drop"]); !slices.Equal(v, []string{"ALL"}) {
+		fail("%s drops every capability", name)
+	}
+	if !slices.Contains(list(s["security_opt"]), "no-new-privileges:true") {
+		fail("%s sets no-new-privileges", name)
+	}
+	if _, ok := s["ports"]; ok && profile != "caddy" {
+		fail("%s must not publish a port", name)
+	}
+	return bad
+}
+
+// Every service but the core belongs to exactly one known profile, so one profile runs one ingress.
+func TestOneIngressPerProfile(t *testing.T) {
+	t.Parallel()
+	c := load(t, "compose.yaml")
+	seen := map[string]string{}
+	for name := range mapping(c["services"]) {
+		if name == "bridge" {
+			continue
+		}
+		p := list(service(c, name)["profiles"])
+		if len(p) != 1 || profiles[p[0]] != name {
+			t.Errorf("service %s has profiles %v", name, p)
+			continue
+		}
+		if other, ok := seen[p[0]]; ok {
+			t.Errorf("profile %s runs both %s and %s", p[0], other, name)
+		}
+		seen[p[0]] = name
+	}
+}
+
+func serveConfig(t *testing.T, path string) tree {
+	t.Helper()
+	return load(t, path) // JSON is YAML
+}
+
+// tailscaleRules lists every rule the tailscale profile breaks.
+func tailscaleRules(c, serve tree) []string {
+	bad := ingressRules(c, "tailscale")
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	s := service(c, "tailscale")
+	env := mapping(s["environment"])
+	if env["TS_SERVE_CONFIG"] != "/config/serve.json" || !slices.Contains(list(s["volumes"]), "./tailscale:/config:ro") {
+		fail("Serve's configuration must be mounted read-only as a directory")
+	}
+	if env["TS_HOSTNAME"] != "bridge" {
+		fail("the node must be named bridge, so the phone name is bridge.<tailnet>.ts.net")
+	}
+	if env["TS_USERSPACE"] != "true" {
+		fail("Tailscale runs in userspace, without NET_ADMIN")
+	}
+	for k := range env {
+		if strings.Contains(k, "FUNNEL") || k == "TS_DEST_IP" || k == "TS_ROUTES" {
+			fail("Tailscale must not set %s", k)
+		}
+	}
+	const phone, admin = "${TS_CERT_DOMAIN}:443", "${TS_CERT_DOMAIN}:8443"
+	tcp := mapping(serve["TCP"])
+	if len(tcp) != 2 || mapping(tcp["443"])["HTTPS"] != true || mapping(tcp["8443"])["HTTPS"] != true {
+		fail("Serve listens with https on 443 and 8443 only")
+	}
+	web := mapping(serve["Web"])
+	proxy := func(host string) any {
+		h := mapping(mapping(web[host])["Handlers"])
+		if len(h) != 1 {
+			return nil
+		}
+		return mapping(h["/"])["Proxy"]
+	}
+	if len(web) != 2 || proxy(phone) != "http://bridge:8787" || proxy(admin) != "http://bridge:8788" {
+		fail("443 goes to the phone API on 8787 and 8443 to the admin page on 8788, nothing else")
+	}
+	funnel := mapping(serve["AllowFunnel"])
+	if f, ok := funnel[phone]; !ok || f != false {
+		fail("Funnel must be off on 443")
+	}
+	if f, ok := funnel[admin]; !ok || f != false {
+		fail("Funnel must be off on 8443")
+	}
+	for host, f := range funnel {
+		if f != false {
+			fail("Funnel is on for %s", host)
+		}
+	}
+	return bad
+}
+
+func TestTailscaleProfile(t *testing.T) {
+	t.Parallel()
+	if bad := tailscaleRules(load(t, "compose.yaml"), serveConfig(t, "tailscale/serve.json")); len(bad) > 0 {
+		t.Fatalf("the tailscale profile breaks:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestTailscaleProfileRefuses(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(c, serve tree){
+		"Funnel on":       func(_, s tree) { mapping(s["AllowFunnel"])["${TS_CERT_DOMAIN}:443"] = true },
+		"Funnel unstated": func(_, s tree) { delete(mapping(s["AllowFunnel"]), "${TS_CERT_DOMAIN}:8443") },
+		"the admin on 443": func(_, s tree) {
+			mapping(mapping(mapping(mapping(s["Web"])["${TS_CERT_DOMAIN}:443"])["Handlers"])["/"])["Proxy"] = "http://bridge:8788"
+		},
+		"the loopback port": func(_, s tree) {
+			mapping(mapping(mapping(mapping(s["Web"])["${TS_CERT_DOMAIN}:8443"])["Handlers"])["/"])["Proxy"] = "http://bridge:8789"
+		},
+		"a third port":         func(_, s tree) { mapping(s["TCP"])["80"] = tree{"HTTP": true} },
+		"a host port":          func(c, _ tree) { service(c, "tailscale")["ports"] = []any{"443:443"} },
+		"an image by tag only": func(c, _ tree) { service(c, "tailscale")["image"] = "tailscale/tailscale:v1.104.2" },
+		"the hostname bridge":  func(c, _ tree) { service(c, "tailscale")["hostname"] = "bridge" },
+		"a second profile":     func(c, _ tree) { service(c, "tailscale")["profiles"] = []any{"tailscale", "caddy"} },
+		"the core's namespace": func(c, _ tree) { service(c, "tailscale")["network_mode"] = "service:bridge" },
+		"a file mount": func(c, _ tree) {
+			service(c, "tailscale")["volumes"] = []any{"tailscale-state:/var/lib/tailscale", "./tailscale/serve.json:/config/serve.json:ro"}
+		},
+		"kernel networking":     func(c, _ tree) { mapping(service(c, "tailscale")["environment"])["TS_USERSPACE"] = "false" },
+		"a writable root":       func(c, _ tree) { delete(service(c, "tailscale"), "read_only") },
+		"Funnel by environment": func(c, _ tree) { mapping(service(c, "tailscale")["environment"])["TS_FUNNEL"] = "true" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, s := load(t, "compose.yaml"), serveConfig(t, "tailscale/serve.json")
+			change(c, s)
+			if len(tailscaleRules(c, s)) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
