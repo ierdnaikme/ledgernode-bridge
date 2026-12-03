@@ -96,15 +96,7 @@ func (f *Front) Addr(p Port) net.Addr {
 func (f *Front) Serve(ctx context.Context, lns map[Port]net.Listener) error {
 	var wg sync.WaitGroup
 	errs := make(chan error, len(lns))
-	phone := &http.Server{
-		Handler:           f.Phone,
-		ReadHeaderTimeout: readHeaderTimeout,
-		ReadTimeout:       readTimeout,
-		IdleTimeout:       idleTimeout,
-		MaxHeaderBytes:    maxHeaderBytes,
-		ErrorLog:          f.Log, // net/http logs no request header
-		BaseContext:       func(net.Listener) context.Context { return ctx },
-	}
+	phone := newPhoneServer(ctx, f.Phone, f.Log)
 	for port, ln := range lns {
 		if port == PhonePort {
 			wg.Go(func() {
@@ -128,6 +120,20 @@ func (f *Front) Serve(ctx context.Context, lns map[Port]net.Listener) error {
 	wg.Wait()
 	close(errs)
 	return <-errs
+}
+
+// newPhoneServer is 8787's server. Its read timeout bounds reading a request, never a download's
+// body.
+func newPhoneServer(ctx context.Context, h http.Handler, logger *log.Logger) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+		ErrorLog:          logger, // net/http logs no request header
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
 }
 
 // serveAdmin hands every connection over unread.

@@ -79,6 +79,9 @@ func serveMain(stderr io.Writer) int {
 	front.SetHandler(routes, http.MethodGet, "/v1/sync/challenge", front.ChallengeHandler(sv, logger))
 	front.SetHandler(routes, http.MethodPost, "/v1/sync", syncs.Post())
 	front.SetHandler(routes, http.MethodGet, "/v1/sync/{job_id}", syncs.Status())
+	box := &front.Outbox{Root: root, Log: logger}
+	front.SetHandler(routes, http.MethodGet, "/v1/outbox", box.Manifest())
+	front.SetHandler(routes, http.MethodGet, "/v1/outbox/{export_id}", box.Download())
 	f := &front.Front{
 		Settings: settings,
 		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),

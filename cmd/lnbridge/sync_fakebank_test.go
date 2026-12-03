@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"io"
 	"net/http"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/phonetest"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/outbox"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
@@ -165,6 +167,21 @@ func TestServeSyncEndToEnd(t *testing.T) {
 	st := c.wait(job, terminal)
 	if st.State != api.DeliveryReady || st.Class != api.None || st.DeliveryID.IsZero() {
 		t.Fatalf("job: %+v", st)
+	}
+	// The phone reads the manifest and downloads what it lists, unchanged.
+	status, signed := c.do("GET", "/v1/outbox", nil)
+	if status != 200 {
+		t.Fatalf("manifest: %d %q", status, signed)
+	}
+	m, err := outbox.InnerOfOwnManifest(signed)
+	if err != nil || m.DeliveryID != st.DeliveryID || len(m.Batches) == 0 {
+		t.Fatalf("manifest: %+v, %v", m, err)
+	}
+	for _, b := range m.Batches {
+		status, file := c.do("GET", "/v1/outbox/"+b.ExportID.String(), nil)
+		if sum := sha256.Sum256(file); status != 200 || uint64(len(file)) != b.Size || !bytes.Equal(sum[:], b.SHA256) {
+			t.Fatalf("batch %d: %d, %d bytes", b.Number, status, len(file))
+		}
 	}
 	// The answer was lost: the same request again gets the first answer, byte for byte, and fetches
 	// nothing more.

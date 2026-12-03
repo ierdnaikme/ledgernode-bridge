@@ -41,6 +41,10 @@ linters:
               desc: the fake phone is for tests only
   exclusions:
     rules:
+      # The download tests read responses from raw connections that each test closes itself.
+      - path: internal/front/outbox_test.go
+        linters:
+          - bodyclose
       # The crash harness works only in the directory its own flags name.
       - path: internal/cmd/crashcheck/
         linters:
