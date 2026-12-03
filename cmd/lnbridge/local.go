@@ -4,9 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/gate"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -100,6 +104,41 @@ func backupMain(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "warning: a rotation is owed; a removed phone may still open this backup. Run `lnbridge rotate` and take a new backup.")
 	}
 	_, _ = fmt.Fprintf(stderr, "backed up generation %s (epoch %d)\n", report.Generation, report.Epoch)
+	return 0
+}
+
+// healthcheckMain is `lnbridge healthcheck`: the container's exec health probe. It asks
+// http://127.0.0.1:8787/healthz with Host: localhost and the profile's client-address header set to
+// 127.0.0.1, needs no key, takes no lock, and starts no vault process.
+func healthcheckMain(args []string, stderr io.Writer) int {
+	if len(args) > 1 {
+		_, _ = fmt.Fprintln(stderr, "usage: lnbridge healthcheck")
+		return 2
+	}
+	header := front.Caddy.AddressHeader()
+	if s, err := front.SettingsFrom(os.Getenv); err == nil {
+		header = s.Profile.AddressHeader()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:8787/healthz", nil)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
+		return 1
+	}
+	req.Host = "localhost"
+	req.Header.Set(header, "127.0.0.1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
+		return 1
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 256))
+	_ = resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != `{"status":"ok"}` {
+		_, _ = fmt.Fprintf(stderr, "healthcheck: status %d\n", resp.StatusCode)
+		return 1
+	}
 	return 0
 }
 
