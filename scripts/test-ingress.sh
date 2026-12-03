@@ -4,6 +4,9 @@
 #      from the default log, no HTTP/3. Control: the file without its log filter.
 #   2. The SSH-tunnel override: the host's 127.0.0.1:8788 reaches the sign-in page as localhost:8788,
 #      and a request from the ingress with that name is refused on 8788. Control: on 8789 it isn't.
+#   3. Caddy's log after bank callbacks fail (core stopped, core killed mid-answer, browser gone)
+#      holds no state, code or callback path, though it logged the failures. Control: the file
+#      without its log filter leaks them.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -100,6 +103,8 @@ echo "Control without the filter: refused"
 mkdir -p "${work}/caddy"
 sed 's/^\tadmin off$/\tadmin off\n\tlocal_certs\n\tskip_install_trust/' deploy/caddy/Caddyfile > "${work}/caddy/Caddyfile"
 grep -q $'^\tlocal_certs$' "${work}/caddy/Caddyfile" || fail "no local_certs in the test Caddyfile"
+mkdir -p "${work}/caddy.test"
+cp "${work}/caddy/Caddyfile" "${work}/caddy.test/Caddyfile"
 # Its own settings: a .env in deploy/ must never reach a test.
 printf '%s\n' COMPOSE_PROFILES=caddy LNB_PROFILE=caddy LNB_PHONE_HOST=bridge.example.com \
   LNB_ADMIN_HOST=bridge-admin.example.com "LNB_TEST_CADDY_DIR=${work}/caddy" > "${work}/test.env"
@@ -139,5 +144,85 @@ echo "Control, the same on 8789: accepted"
 got="$(status_of --header 'Host: bridge-admin.example.com' --header 'X-Forwarded-For: 203.0.113.7' http://bridge:8788/ui/login)"
 [[ "${got}" == 200 ]] || fail "control: the admin name on 8788 answered ${got:-nothing}, want 200"
 echo "Control, the admin name on 8788: accepted"
+
+# --- 3. Caddy's log during failed callbacks ------------------------------------------------------
+
+rand() { od -An -tx1 -N12 /dev/urandom | tr -d ' \n'; }
+
+# browse <seconds> <path>: a browser on the outside network asks Caddy for the phone name's path.
+browse() {
+  docker run --rm --network "${project}_outside" --entrypoint curl "${caddy_image}" \
+    -sk -m "$1" -o /dev/null "https://bridge.example.com$2" || true
+}
+
+wait_until_served() {
+  for _ in {1..60}; do
+    code="$(docker run --rm --network "${project}_outside" --entrypoint curl "${caddy_image}" \
+      -sk -m 3 -o /dev/null -w '%{http_code}' https://bridge.example.com/healthz || true)"
+    [[ "${code}" == 200 ]] && return 0
+    sleep 1
+  done
+  fail "Caddy did not reach the core"
+}
+
+# fail_callbacks <Caddyfile>: runs Caddy with the file, makes three callbacks fail, and leaves
+# Caddy's log in ${work}/caddy.log and the secrets in ${work}/secrets.
+fail_callbacks() {
+  cp "$1" "${work}/caddy/Caddyfile"
+  "${compose[@]}" up -d --force-recreate caddy >/dev/null 2>&1
+  wait_until_served
+  local core state code gc
+  core="$("${compose[@]}" ps -q bridge)"
+  state="$(rand)" code="$(rand)" gc="$(rand)"
+  printf '%s\n' "${state}" "${code}" "${gc}" /eb/callback /gc/callback > "${work}/secrets"
+
+  # The core stopped.
+  "${compose[@]}" stop bridge >/dev/null 2>&1
+  browse 10 "/eb/callback?state=${state}&code=${code}"
+  browse 10 "/gc/callback/${gc}?ref=${code}"
+  "${compose[@]}" start bridge >/dev/null 2>&1
+  wait_until_served
+
+  # The core killed while the request waits for its answer.
+  docker pause "${core}" >/dev/null
+  browse 20 "/eb/callback?state=${state}&code=${code}" &
+  sleep 2
+  docker kill "${core}" >/dev/null
+  wait
+  "${compose[@]}" up -d bridge >/dev/null 2>&1
+  wait_until_served
+
+  # The browser gone before the answer.
+  core="$("${compose[@]}" ps -q bridge)"
+  docker pause "${core}" >/dev/null
+  browse 2 "/gc/callback/${gc}?ref=${code}"
+  sleep 1
+  docker unpause "${core}" >/dev/null
+  wait_until_served
+  sleep 1
+  docker logs "$("${compose[@]}" ps -q caddy)" > "${work}/caddy.log" 2>&1
+}
+
+echo "Failing callbacks through the filtered Caddyfile..."
+fail_callbacks "${work}/caddy.test/Caddyfile"
+errors="$(grep -c '"level":"error"' "${work}/caddy.log" || true)"
+[[ "${errors}" -gt 0 ]] || fail "Caddy logged none of the failures, so the search below proves nothing"
+if grep -F -f "${work}/secrets" "${work}/caddy.log" >/dev/null; then
+  fail "Caddy's log holds a callback's state, code or path"
+fi
+if "${compose[@]}" logs bridge 2>&1 | grep -F -f "${work}/secrets" >/dev/null; then
+  fail "the core's log holds a callback's state, code or path"
+fi
+echo "Caddy's log: ${errors} failures, no state, code or path"
+
+echo "Control: the same without the log filter..."
+python3 -c '
+import re, sys
+text = open(sys.argv[1]).read()
+print(re.sub(r"\n\tlog default \{.*?\n\t\}\n", "\n", text, flags=re.S), end="")
+' "${work}/caddy.test/Caddyfile" > "${work}/plain-test.Caddyfile"
+fail_callbacks "${work}/plain-test.Caddyfile"
+grep -F -f "${work}/secrets" "${work}/caddy.log" >/dev/null || fail "control: the unfiltered log leaked nothing"
+echo "Control: the unfiltered log leaks them"
 
 echo "test-ingress: ok"
