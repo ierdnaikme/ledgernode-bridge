@@ -469,3 +469,15 @@ func decodeBridgeKey(b []byte) (ed25519.PrivateKey, error) {
 	defer wire.Wipe(seed)
 	return ed25519.NewKeyFromSeed(seed), nil
 }
+
+// CheckDevice is step 3 of a sync's admission (spec/unlock.md, section 8): it derives the device slot
+// from the credential and opens the root wrapper the gate lists for the recipient. It opens no
+// database and keeps nothing: the root is wiped before it returns.
+func CheckDevice(g *gate.Gate, recipient wire.UUID, credential []byte) error {
+	rootKey, _, err := openRoot(g, Credential{Kind: unlock.KindDevice, Secret: credential, RecipientID: recipient})
+	if err != nil {
+		return err
+	}
+	wire.Wipe(rootKey)
+	return nil
+}

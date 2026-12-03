@@ -70,6 +70,7 @@ type Supervisor struct {
 type proc struct {
 	p       Process
 	done    chan struct{}
+	read    chan struct{} // closed when every message the process sent has been read
 	closing bool
 	out     int // requests sent and not answered
 	calls   map[uint64]chan link.Message
@@ -186,7 +187,7 @@ func (s *Supervisor) get(ctx context.Context, start bool) (*proc, error) {
 			s.mu.Unlock()
 			return nil, err
 		}
-		p = &proc{p: started, done: make(chan struct{}), calls: map[uint64]chan link.Message{}}
+		p = &proc{p: started, done: make(chan struct{}), read: make(chan struct{}), calls: map[uint64]chan link.Message{}}
 		s.cur = p
 		s.starts++
 		s.mu.Unlock()
@@ -197,6 +198,7 @@ func (s *Supervisor) get(ctx context.Context, start bool) (*proc, error) {
 }
 
 func (s *Supervisor) read(p *proc) {
+	defer close(p.read)
 	for {
 		m, err := p.p.Link.Receive()
 		if err != nil {
@@ -265,6 +267,9 @@ func (s *Supervisor) killLate(p *proc) {
 
 func (s *Supervisor) wait(p *proc) {
 	err := p.p.Wait()
+	// Wait closed the link; what the process sent before it ended is read first, so a job's last
+	// state is recorded before OnExit runs.
+	<-p.read
 	s.mu.Lock()
 	if s.cur == p {
 		s.cur = nil

@@ -16,6 +16,7 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/jobs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
@@ -49,25 +50,35 @@ func serveMain(stderr io.Writer) int {
 	lim := limits.New(nil)
 	sv := vaultproc.NewSupervisor(vaultproc.ProgramStarter(exe, nil), logger)
 	sv.OnRequest = lim.OnVaultRequest
+	root := dataRoot()
+	store, err := jobs.Open(root.JobsDir(), time.Now())
+	if err != nil {
+		logger.Printf("%v", err)
+		return 1
+	}
+	syncs := &front.Syncs{Vault: sv, Jobs: store, Log: logger}
 	sv.OnMessage = func(m link.Message) {
 		if m.File != nil {
 			_ = m.File.Close()
 		}
-		if !lim.OnVaultMessage(m) {
+		if !syncs.OnJob(m) && !lim.OnVaultMessage(m) {
 			logger.Printf("the vault process sent %q, which front doesn't know", m.Kind)
 		}
 	}
 	sv.OnExit = func(err error) {
 		lim.AdminProcessEnded()
+		syncs.VaultEnded()
 		if err != nil {
 			logger.Printf("the vault process ended: %v", err)
 			return
 		}
 		logger.Printf("the vault process ended")
 	}
-	auth := front.NewAuth(dataRoot(), logger)
+	auth := front.NewAuth(root, logger)
 	routes := front.Routes()
 	front.SetHandler(routes, http.MethodGet, "/v1/sync/challenge", front.ChallengeHandler(sv, logger))
+	front.SetHandler(routes, http.MethodPost, "/v1/sync", syncs.Post())
+	front.SetHandler(routes, http.MethodGet, "/v1/sync/{job_id}", syncs.Status())
 	f := &front.Front{
 		Settings: settings,
 		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),

@@ -27,6 +27,7 @@ linters:
           files:
             - "!$test"
             - "!**/internal/cmd/vectorgen/**"
+            - "!**/internal/phonetest/**"
           deny:
             - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/specvec
               desc: spec vectors are for tests only
@@ -36,6 +37,8 @@ linters:
               desc: pseudo-terminals are for tests only
             - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/gatetest
               desc: installations on disk are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/phonetest
+              desc: the fake phone is for tests only
   exclusions:
     rules:
       # The crash harness works only in the directory its own flags name.
