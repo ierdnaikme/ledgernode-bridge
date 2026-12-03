@@ -62,13 +62,15 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/outbox` | deliveries: cut, context rows, files, manifest, statements, rejects, repair | outbox.md |
 | `internal/link` | front and vault process messages, file-descriptor passing | |
 | `internal/vaultproc` | the vault process's life: waiting, work, joining, exit; its message loop, and front's supervisor of it | operations.md 3 |
-| `internal/front` | the always-on HTTP server, job records, handover of connections | api.md |
+| `internal/front` | the always-on HTTP server: request rules, phone authentication, the sync routes, handover of connections | api.md |
+| `internal/jobs` | front's job records in `/data/jobs/` | unlock.md 9 |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
 | `internal/control` | control socket, its framed protocol, the terminal client, commands in the vault process | operations.md 4 |
 | `internal/adminweb` | sign-in page, sessions, cookies, CSRF, page shell | api.md 1 |
 | `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
 | `internal/cmd/fakephone` | a Go fake phone for end-to-end tests | |
 | `internal/ptytest` | pseudo-terminals for tests that type at a command as a person would | |
+| `internal/gatetest`, `internal/phonetest` | an installation on disk with a paired phone, and a fake phone built on `internal/specvec`, for tests | |
 | `internal/cmd/crashcheck` | kill, I/O-error, full-disk and power-cut harness | storage.md 8 |
 | `internal/specvec`, `internal/cmd/vectorgen` | the reference code that generates `spec/vectors/` | |
 
