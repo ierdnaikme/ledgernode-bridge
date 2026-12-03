@@ -37,6 +37,10 @@ func run(args []string, stderr io.Writer) int {
 		return vaultMain(stderr)
 	case name == "serve":
 		return serveMain(stderr)
+	case name == "status":
+		return statusMain(args, os.Stdout, stderr)
+	case name == "revoke-phone":
+		return revokePhoneMain(args, os.Stdout, stderr)
 	case vaultCommands[name] || testCommand(name):
 		c := &control.Client{Dir: controlDir(), Stdin: os.Stdin, Stdout: os.Stdout, Stderr: stderr}
 		return c.Run(args)

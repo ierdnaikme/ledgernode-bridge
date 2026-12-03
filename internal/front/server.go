@@ -55,8 +55,9 @@ type Front struct {
 	Unavailable http.Handler
 	// SetUp reports whether a vault exists. Until it does, front answers every admin connection
 	// itself with the fixed setup page, and starts no vault process for it.
-	SetUp func() bool
-	Log   *log.Logger
+	SetUp   func() bool
+	Traffic *Traffic
+	Log     *log.Logger
 
 	mu    sync.Mutex
 	addrs map[Port]net.Addr
@@ -99,7 +100,19 @@ func (f *Front) Addr(p Port) net.Addr {
 func (f *Front) Serve(ctx context.Context, lns map[Port]net.Listener) error {
 	var wg sync.WaitGroup
 	errs := make(chan error, len(lns))
-	phone := newPhoneServer(ctx, f.Phone, f.Log)
+	phoneHandler := f.Phone
+	if f.Traffic != nil && phoneHandler != nil {
+		base := phoneHandler
+		phoneHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Host == f.Settings.PhoneHost {
+				if _, err := ClientKey(f.Settings, PhonePort, r.Header); err == nil {
+					f.Traffic.Record(PhonePort)
+				}
+			}
+			base.ServeHTTP(w, r)
+		})
+	}
+	phone := newPhoneServer(ctx, phoneHandler, f.Log)
 	for port, ln := range lns {
 		if port == PhonePort {
 			wg.Go(func() {
@@ -158,6 +171,9 @@ func (f *Front) serveAdmin(ctx context.Context, ln net.Listener, port Port) {
 }
 
 func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
+	if port == AdminPort && f.Traffic != nil {
+		f.Traffic.Record(AdminPort)
+	}
 	if f.SetUp != nil && !f.SetUp() {
 		f.answerSelf(conn, http.HandlerFunc(setupPage))
 		return

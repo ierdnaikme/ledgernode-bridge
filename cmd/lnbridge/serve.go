@@ -90,11 +90,13 @@ func serveMain(stderr io.Writer) int {
 	statements := &front.Statements{Root: root, Log: logger}
 	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/ack", statements.Handler(false))
 	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/reject", statements.Handler(true))
+	traffic := front.NewTraffic(nil)
 	f := &front.Front{
 		Settings: settings,
 		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),
 		Admin:    handOverAdmin(sv, lim),
 		SetUp:    root.HasVault,
+		Traffic:  traffic,
 		Log:      logger,
 	}
 	lns, err := f.Listen(listenAddrs())
@@ -110,10 +112,34 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("%v", err)
 		return 1
 	}
+	statusLn, err := control.ListenStatus(controlDir())
+	if err != nil {
+		_ = ln.Close()
+		for _, l := range lns {
+			_ = l.Close()
+		}
+		logger.Printf("%v", err)
+		return 1
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	var wg sync.WaitGroup
 	wg.Go(func() { control.Serve(ctx, ln, handOver(sv), logger) })
+	wg.Go(func() {
+		control.ServeStatus(ctx, statusLn, func() control.FrontStatus {
+			snap := traffic.Snapshot()
+			var out control.FrontStatus
+			if !snap.Phone.IsZero() {
+				t := snap.Phone
+				out.Phone = &t
+			}
+			if !snap.Admin.IsZero() {
+				t := snap.Admin
+				out.Admin = &t
+			}
+			return out
+		}, logger)
+	})
 	wg.Go(func() {
 		if err := f.Serve(ctx, lns); err != nil {
 			logger.Printf("%v", err)
