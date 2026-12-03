@@ -41,7 +41,7 @@ func TestKillAndIOErrorAtEveryPoint(t *testing.T) {
 		mode string
 		ops  []string
 	}{
-		{ModeKill, []string{"marker", "open-close", "outbox-ack"}},
+		{ModeKill, []string{"marker", "open-close", "outbox-ack", "migrate"}},
 		{ModeIOError, []string{"marker"}},
 		{ModePowerCut, []string{"marker"}},
 	} {

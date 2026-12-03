@@ -9,10 +9,12 @@
 //
 // Build it with the fakebank tag and set LNB_TEST_ARGON2_KIB to keep each process small. Full-disk
 // runs need a small file system of their own (a size-limited tmpfs), and refuse to run elsewhere.
+// The powercut mode models what a power cut leaves; the blockcut mode cuts the power under a real
+// file system on a block device that drops writes (see blockcut.go), with -work on that file system.
 //
 // Usage:
 //
-//	crashcheck [-mode kill|ioerror|fulldisk] [-ops a,b] [-work dir] [-expect-failures]
+//	crashcheck [-mode kill|ioerror|fulldisk|powercut|blockcut] [-device cmd] [-ops a,b] [-work dir] [-expect-failures]
 package main
 
 import (
@@ -63,11 +65,17 @@ type Result struct {
 
 func driverMain(self string, args []string, out *os.File) int {
 	flags := flag.NewFlagSet("crashcheck", flag.ContinueOnError)
-	mode := flags.String("mode", ModeKill, "kill, ioerror, fulldisk or powercut")
+	mode := flags.String("mode", ModeKill, "kill, ioerror, fulldisk, powercut or blockcut")
+	deviceFlag := flags.String("device", "", "blockcut: the command that drops writes and remounts (called with drop or remount)")
 	opsFlag := flags.String("ops", strings.Join(OpNames(), ","), "operations to run")
 	work := flags.String("work", "", "work directory (default: a new temporary directory)")
 	expectFailures := flags.Bool("expect-failures", false, "succeed only if some check fails (a control run)")
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	deviceCommand = strings.Fields(*deviceFlag)
+	if *mode == ModeBlockCut && (len(deviceCommand) == 0 || *work == "") {
+		_, _ = fmt.Fprintln(out, "crashcheck: blockcut needs -device and a -work directory on that device")
 		return 2
 	}
 	dir := *work
@@ -107,7 +115,7 @@ func driverMain(self string, args []string, out *os.File) int {
 
 // Run stops each operation at each of its points in one mode and checks the result.
 func Run(ctx context.Context, self, mode string, ops []string, work string) ([]Result, error) {
-	if mode != ModeKill && mode != ModeIOError && mode != ModeFullDisk && mode != ModePowerCut {
+	if mode != ModeKill && mode != ModeIOError && mode != ModeFullDisk && mode != ModePowerCut && mode != ModeBlockCut {
 		return nil, fmt.Errorf("unknown mode %q", mode)
 	}
 	if mode == ModeFullDisk {
@@ -151,14 +159,23 @@ func runOp(ctx context.Context, self, mode, op, dir string) (Result, error) {
 	if _, err := child(ctx, self, "prepare", op, base); err != nil {
 		return r, fmt.Errorf("prepare: %w", err)
 	}
+	if mode == ModeBlockCut {
+		// What is prepared survives every cut.
+		if err := syncFS(dir); err != nil {
+			return r, err
+		}
+	}
 	// One undisturbed run lists the points.
 	listed := filepath.Join(dir, "list")
 	if err := copyTree(base, listed); err != nil {
 		return r, err
 	}
 	lister := "list"
-	if mode == ModePowerCut {
+	switch mode {
+	case ModePowerCut:
 		lister = "listpower"
+	case ModeBlockCut:
+		lister = "listblock"
 	}
 	b, err := child(ctx, self, "do", op, listed, lister, "-1")
 	if err != nil {
@@ -190,6 +207,24 @@ func runOp(ctx context.Context, self, mode, op, dir string) (Result, error) {
 		run := filepath.Join(dir, "run-"+strconv.Itoa(i))
 		if err := copyTree(base, run); err != nil {
 			return r, err
+		}
+		if mode == ModeBlockCut {
+			if err := syncFS(dir); err != nil {
+				return r, err
+			}
+			failure, err := cutOnDevice(ctx, self, op, run, i)
+			if err != nil {
+				return r, fmt.Errorf("point %d (%s): %w", i, name, err)
+			}
+			if failure != "" {
+				r.Failures = append(r.Failures, fmt.Sprintf("point %d (%s): %s", i, name, failure))
+			} else if _, err := child(ctx, self, "verify", op, run); err != nil {
+				r.Failures = append(r.Failures, fmt.Sprintf("power cut at point %d (%s): %v", i, name, err))
+			}
+			if err := os.RemoveAll(run); err != nil {
+				return r, err
+			}
+			continue
 		}
 		_, err := child(ctx, self, "do", op, run, mode, strconv.Itoa(i))
 		if err != nil && (mode == ModeIOError || mode == ModeFullDisk) {

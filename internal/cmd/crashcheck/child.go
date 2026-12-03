@@ -40,6 +40,13 @@ func childStep(args []string) error {
 	if !ok {
 		return fmt.Errorf("child: unknown operation %q", name)
 	}
+	if op.upgrade {
+		// The vault is made by the binary before the upgrade; the operation and the check run in the
+		// upgraded one, as after an image update.
+		if err := setUpgraded(step != "prepare"); err != nil {
+			return err
+		}
+	}
 	ctx := context.Background()
 	h := &harness{dir: dir, root: vaultfs.Root{Data: filepath.Join(dir, "data"), Identity: filepath.Join(dir, "identity")},
 		now: time.Unix(1_800_000_000, 0)}
@@ -63,18 +70,23 @@ func childStep(args []string) error {
 		if err != nil {
 			return err
 		}
-		if args[3] == ModePowerCut || args[3] == "listpower" {
+		switch args[3] {
+		case ModePowerCut, "listpower", ModeBlockCut, "listblock":
 			cut := at
-			if args[3] == "listpower" {
+			if args[3] == "listpower" || args[3] == "listblock" {
 				cut = -1
 			}
-			restore, err := startPowerModel(dir, []string{h.root.Data, h.root.Identity}, cut)
+			var onCut func(string)
+			if args[3] == ModeBlockCut || args[3] == "listblock" {
+				onCut = handCutToDevice
+			}
+			restore, err := startPowerModel(dir, []string{h.root.Data, h.root.Identity}, cut, onCut)
 			if err != nil {
 				return err
 			}
 			err = op.run(ctx, h)
 			restore()
-			if args[3] == ModePowerCut {
+			if args[3] == ModePowerCut || args[3] == ModeBlockCut {
 				return fmt.Errorf("the power was never cut: %w", err)
 			}
 			if err != nil {

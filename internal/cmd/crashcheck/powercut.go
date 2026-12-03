@@ -47,6 +47,9 @@ type powerModel struct {
 	content map[uint64][]byte
 	events  []string
 	cutAt   int // -1: only list the events
+	// onCut, when set, replaces the model: nothing is scanned or copied, and at the chosen event the
+	// process hands the cut to a real block device (blockcut mode) instead of writing images.
+	onCut func(event string)
 }
 
 var model *powerModel
@@ -76,10 +79,13 @@ func crashcheckVFSEvent(kind C.int, path *C.char, flag C.int) {
 
 // startPowerModel scans the run's volumes as the durable starting state, installs the reporting VFS
 // and the durable recorder. It must run before any database is opened.
-func startPowerModel(runDir string, roots []string, cutAt int) (restore func(), err error) {
+func startPowerModel(runDir string, roots []string, cutAt int, onCut func(event string)) (restore func(), err error) {
 	m := &powerModel{runDir: runDir, roots: roots, listing: map[uint64]map[string]entry{},
-		content: map[uint64][]byte{}, cutAt: cutAt}
+		content: map[uint64][]byte{}, cutAt: cutAt, onCut: onCut}
 	for _, r := range roots {
+		if onCut != nil {
+			break
+		}
 		if err := m.scan(r); err != nil {
 			return nil, err
 		}
@@ -170,10 +176,15 @@ func (m *powerModel) dirsync(dir string) {
 func (m *powerModel) event(name string, apply func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	apply()
+	if m.onCut == nil {
+		apply()
+	}
 	m.events = append(m.events, name)
 	if len(m.events)-1 != m.cutAt {
 		return
+	}
+	if m.onCut != nil {
+		m.onCut(name) // does not return
 	}
 	if err := m.writeImages(); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, "power model:", err)

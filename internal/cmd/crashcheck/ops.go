@@ -52,6 +52,9 @@ type state struct {
 	NewRecipientKey []byte
 	NewInstallation string
 	NewBody         []byte
+	// Before is the generation an upgrade must keep: the current one before an upgrading operation,
+	// or the one already kept when the upgrade came before it.
+	Before string
 }
 
 type harness struct {
@@ -80,6 +83,10 @@ func (h *harness) load() error {
 type operation struct {
 	// recovery and paired say what prepare makes besides the vault.
 	recovery, paired bool
+	// upgrade runs prepare before an upgrade and every later step after it (see upgrade.go).
+	upgrade bool
+	// keep says what the pointer's keep may name after the next open.
+	keep keepRule
 	// setup runs at the end of prepare, after setup and pairing.
 	setup func(ctx context.Context, h *harness) error
 	run   func(ctx context.Context, h *harness) error
@@ -130,6 +137,10 @@ func (o operation) prepare(ctx context.Context, h *harness) error {
 	p, err := h.root.ReadPointer()
 	if err != nil {
 		return err
+	}
+	h.st.Before = string(p.Current)
+	if p.Keep != "" {
+		h.st.Before = string(p.Keep)
 	}
 	h.st.OldGate, err = os.ReadFile(h.root.GatePath(p.Current))
 	return err
@@ -468,8 +479,8 @@ func (h *harness) verify(ctx context.Context, op operation) error {
 	if err != nil {
 		return err
 	}
-	if p.Keep != "" || len(gens) != 1 || gens[0] != p.Current {
-		return fmt.Errorf("want one generation, the current one: pointer %+v, generations %v", p, gens)
+	if err := checkGenerations(op.keep, h.st.Before, p, gens); err != nil {
+		return err
 	}
 	for _, d := range []string{h.root.VaultDir(), h.root.Identity, h.root.GenerationDir(p.Current)} {
 		entries, err := os.ReadDir(d)
@@ -494,7 +505,12 @@ func (h *harness) verify(ctx context.Context, op operation) error {
 		return err
 	}
 	if op.check != nil {
-		return op.check(ctx, h, current, pass)
+		if err := op.check(ctx, h, current, pass); err != nil {
+			return err
+		}
+	}
+	if p.Keep != "" {
+		return h.rollBackToKept(ctx, pass, p.Keep)
 	}
 	return nil
 }
