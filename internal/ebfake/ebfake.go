@@ -100,6 +100,7 @@ func New() *Server {
 	mux.HandleFunc("POST /auth", s.auth)
 	mux.HandleFunc("POST /sessions", s.createSession)
 	mux.HandleFunc("GET /sessions/{id}", s.sessionDetails)
+	mux.HandleFunc("DELETE /sessions/{id}", s.deleteSession)
 	mux.HandleFunc("GET /accounts/{uid}/transactions", s.transactions)
 	mux.HandleFunc("GET /accounts/{uid}/balances", s.balances)
 	s.srv = httptest.NewServer(s.record(mux))
@@ -411,6 +412,38 @@ func (s *Server) sessionDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "AUTHORIZED", "accounts": sess.accounts, "accounts_data": data,
 		"access": map[string]any{"valid_until": sess.validUntil}})
+}
+
+// Live reports whether a session exists and was not revoked.
+func (s *Server) Live(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sessions[id] != nil
+}
+
+// Sessions returns the ids of the live sessions.
+func (s *Server) Sessions() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for id := range s.sessions {
+		out = append(out, id)
+	}
+	return out
+}
+
+func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authorize(w, r); !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sessions[r.PathValue("id")] == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "NOT_FOUND"})
+		return
+	}
+	delete(s.sessions, r.PathValue("id"))
+	writeJSON(w, http.StatusOK, map[string]string{})
 }
 
 func (s *Server) account(w http.ResponseWriter, r *http.Request) (*Account, bool) {

@@ -19,6 +19,10 @@ const DisconnectedSessionID = "disconnected"
 // ErrConnectionDisconnected is returned when a disconnect names an already inactive connection.
 var ErrConnectionDisconnected = errors.New("bank connection is already disconnected")
 
+// ErrRevocationUnconfirmed is a disconnect that kept the connection because the provider didn't
+// confirm the revocation.
+var ErrRevocationUnconfirmed = errors.New("the provider did not confirm the revocation")
+
 // Revoker asks one provider to revoke a stored authorization. Some banks do not implement
 // revocation, so callers continue with the local disconnect after an error.
 type Revoker interface {
@@ -90,7 +94,26 @@ func (l *Lifecycle) Disconnect(ctx context.Context, connectionID string) (Discon
 		return DisconnectResult{}, err
 	}
 
-	return l.disconnect(ctx, targets, false)
+	return l.disconnect(ctx, targets, false, false)
+}
+
+// DisconnectConfirmed revokes one connection at its provider and disconnects it locally only once
+// the provider confirmed: when it didn't, the connection stays and the error is
+// ErrRevocationUnconfirmed, so the owner can try again rather than leave a consent live with nothing
+// left to revoke it.
+func (l *Lifecycle) DisconnectConfirmed(ctx context.Context, connectionID string) (DisconnectResult, error) {
+	identifier, err := envelope.ParseUUID(connectionID)
+	if err != nil {
+		return DisconnectResult{}, ErrConnectionNotFound
+	}
+	l.Lock()
+	defer l.Unlock()
+	targets, err := l.disconnectTargets(ctx, &identifier)
+	if err != nil {
+		return DisconnectResult{}, err
+	}
+
+	return l.disconnect(ctx, targets, false, true)
 }
 
 // DisconnectAll marks all currently active connections inactive in one local transaction.
@@ -102,7 +125,7 @@ func (l *Lifecycle) DisconnectAll(ctx context.Context) (DisconnectResult, error)
 		return DisconnectResult{}, err
 	}
 
-	return l.disconnect(ctx, targets, true)
+	return l.disconnect(ctx, targets, true, false)
 }
 
 func (l *Lifecycle) disconnectTargets(ctx context.Context, identifier *[16]byte) ([]disconnectTarget, error) {
@@ -170,6 +193,7 @@ func (l *Lifecycle) disconnect(
 	ctx context.Context,
 	targets []disconnectTarget,
 	invalidateAllAuthorizations bool,
+	requireConfirmed bool,
 ) (DisconnectResult, error) {
 	result := DisconnectResult{Connections: len(targets)}
 	confirmed := make(map[[16]byte]bool, len(targets))
@@ -200,6 +224,9 @@ func (l *Lifecycle) disconnect(
 	}
 	if len(targets) == 0 && !invalidateAllAuthorizations {
 		return result, nil
+	}
+	if requireConfirmed && result.RevocationUnconfirmed > 0 {
+		return result, ErrRevocationUnconfirmed
 	}
 	// Once the admin confirms disconnect, a browser cancellation or exhausted provider deadline
 	// must not leave local fetching enabled. Preserve request values but give the local transaction

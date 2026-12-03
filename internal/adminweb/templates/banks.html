@@ -3,7 +3,64 @@
 {{with .Page}}
 {{range .Notes}}<div class="banner" role="status">{{template "i-info"}}<div class="banner-text"><span>{{.}}</span></div></div>{{end}}
 {{if .Finishing}}<div class="banner" role="status">{{template "i-refresh"}}<div class="banner-text"><span>Bridge is finishing a bank's connection. Reload this page in a moment.</span></div></div>{{end}}
+{{range .Connections}}
+<section class="card">
+  <div class="card-head"><div class="titles"><h2>{{.BankName}}</h2><p class="sub">{{.Country}} · {{.ProviderName}}</p></div>{{if .Attention}}<span class="pill warn">Needs attention</span>{{else}}<span class="pill ok">Connected</span>{{end}}</div>
+  <div class="card-body">
+    {{range .Attention}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><span>{{.}}</span></div></div>{{end}}
+    <dl class="kv">
+      <dt>Consent ends</dt><dd>{{.Expires}}{{if .Expired}} <span class="pill neg">Ended</span>{{end}}</dd>
+      <dt>Last fetch</dt><dd>{{if .LastFetch}}{{.LastFetch}}{{else}}none yet: the phone starts fetches{{end}}</dd>
+      <dt>Accounts</dt><dd>{{range .Accounts}}<div>{{.Label}}{{if .NeedsReview}} <span class="pill warn">not matched</span>{{end}}{{if .NoLongerShared}} <span class="pill warn">no longer shared</span>{{end}}</div>{{else}}none{{end}}</dd>
+    </dl>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/banks/connect">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="connection_id" value="{{.ID}}">
+      <input type="hidden" name="bank_name" value="{{.BankName}}">
+      <input type="hidden" name="country" value="{{.Country}}">
+      <button class="secondary" type="submit">{{template "i-refresh"}}Renew</button>
+    </form>
+    <a class="btn quiet-danger" href="/ui/banks/disconnect?connection_id={{.ID}}">Disconnect…</a>
+  </div>
+</section>
+{{else}}
+<section class="card empty"><div class="card-body"><p class="muted">No bank is connected.</p></div></section>
+{{end}}
 <div class="actions"><a class="btn" href="/ui/banks/connect">{{template "i-plus"}}Connect a bank</a></div>
+{{if .Disconnected}}
+<section class="card dimmed">
+  <div class="card-head"><div class="titles"><h2>Disconnected</h2></div></div>
+  <div class="card-body"><dl class="kv">{{range .Disconnected}}<dt>{{.BankName}} ({{.Country}})</dt><dd>{{.Disconnected}}{{if .Revoked}}, consent revoked{{else}}; the consent may still be live at the bank{{end}}</dd>{{end}}</dl></div>
+</section>
+{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}
+
+{{define "page-banks-disconnect"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+<section class="card danger-zone">
+  <div class="card-body">
+    <p>Bridge asks {{.ProviderName}} to revoke {{.BankName}}'s consent, then stops fetching from it. The transactions already on your phone stay there.</p>
+    <p>If you mean to delete this installation, disconnect every bank first: a consent left live has nothing left to revoke it.</p>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/banks/disconnect">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="connection_id" value="{{.ID}}">
+      <button class="danger" type="submit">Disconnect {{.BankName}}</button>
+    </form>
+    {{if $.Error}}<form method="post" action="/ui/banks/disconnect">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="connection_id" value="{{.ID}}">
+      <input type="hidden" name="anyway" value="yes">
+      <button class="quiet-danger" type="submit">Remove it from Bridge anyway</button>
+    </form>{{end}}
+    <a class="btn plain" href="/ui/banks">Cancel</a>
+  </div>
+</section>
 {{end}}
 {{template "shell-close" .}}{{end}}
 

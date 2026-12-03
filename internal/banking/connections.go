@@ -28,13 +28,16 @@ type Connection struct {
 	Accounts       int
 	NeedsReview    int
 	NoLongerShared int
+	// LastFetchClass is the class of the last fetch (FailureClass), "" before the first.
+	LastFetchClass string
+	LastFetchAt    *time.Time
 }
 
 // Connections lists every connection, newest first, disconnected ones included.
 func (l *Lifecycle) Connections(ctx context.Context) ([]Connection, error) {
 	rows, err := l.database.QueryContext(ctx, `
 		SELECT c.id, c.provider, c.aspsp_name, c.aspsp_country, c.institution_id, c.valid_until, c.created_at, c.updated_at,
-		       c.disconnected_at, c.revocation_confirmed,
+		       c.disconnected_at, c.revocation_confirmed, c.last_fetch_class, c.last_fetch_at,
 		       COUNT(a.source_account_key) - COUNT(a.retired_at),
 		       COALESCE(SUM(a.needs_review = 1 AND a.absent_since IS NULL), 0),
 		       COUNT(a.absent_since) - COUNT(a.retired_at)
@@ -52,13 +55,14 @@ func (l *Lifecycle) Connections(ctx context.Context) ([]Connection, error) {
 		var identifier []byte
 		var validUntil sql.NullInt64
 		var disconnectedAt sql.NullInt64
-		var institution sql.NullString
+		var institution, lastClass sql.NullString
+		var lastAt sql.NullInt64
 		var createdAt, updatedAt int64
 		var connection Connection
 		if err := rows.Scan(
 			&identifier, &connection.Provider, &connection.BankName, &connection.Country,
 			&institution, &validUntil,
-			&createdAt, &updatedAt, &disconnectedAt, &connection.RevocationConfirmed,
+			&createdAt, &updatedAt, &disconnectedAt, &connection.RevocationConfirmed, &lastClass, &lastAt,
 			&connection.Accounts, &connection.NeedsReview, &connection.NoLongerShared,
 		); err != nil {
 			return nil, fmt.Errorf("scan bank connection: %w", err)
@@ -70,6 +74,11 @@ func (l *Lifecycle) Connections(ctx context.Context) ([]Connection, error) {
 		copy(value[:], identifier)
 		connection.ID = envelope.FormatUUID(value)
 		connection.InstitutionID = institution.String
+		connection.LastFetchClass = lastClass.String
+		if lastAt.Valid {
+			at := time.Unix(lastAt.Int64, 0).UTC()
+			connection.LastFetchAt = &at
+		}
 		connection.CreatedAt = time.Unix(createdAt, 0).UTC()
 		connection.UpdatedAt = time.Unix(updatedAt, 0).UTC()
 		if validUntil.Valid {
@@ -87,6 +96,41 @@ func (l *Lifecycle) Connections(ctx context.Context) ([]Connection, error) {
 	}
 
 	return connections, nil
+}
+
+// StoredAccount is one account of a connection as the banks page names it: its name and masked
+// identifier, never a full number.
+type StoredAccount struct {
+	Label          string // DisplayName of the name, the masked identifier and the currency
+	NeedsReview    bool
+	NoLongerShared bool
+}
+
+// Accounts lists a connection's accounts that are not retired, in the order they were stored.
+func (l *Lifecycle) Accounts(ctx context.Context, connectionID string) ([]StoredAccount, error) {
+	identifier, err := envelope.ParseUUID(connectionID)
+	if err != nil {
+		return nil, ErrConnectionNotFound
+	}
+	rows, err := l.database.QueryContext(ctx, `
+		SELECT name, iban_masked, currency, needs_review, absent_since IS NOT NULL FROM bank_accounts
+		WHERE connection_id = ? AND retired_at IS NULL ORDER BY created_at, source_account_key
+	`, identifier[:])
+	if err != nil {
+		return nil, fmt.Errorf("list bank accounts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []StoredAccount
+	for rows.Next() {
+		var name, masked, currency string
+		var a StoredAccount
+		if err := rows.Scan(&name, &masked, &currency, &a.NeedsReview, &a.NoLongerShared); err != nil {
+			return nil, fmt.Errorf("scan bank account: %w", err)
+		}
+		a.Label = DisplayName(name, masked, currency)
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // ConsentExpired reports whether the stored consent window has passed.
