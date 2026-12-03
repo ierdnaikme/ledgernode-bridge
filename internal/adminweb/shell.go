@@ -23,7 +23,7 @@ var styleCSS []byte
 
 const styleSheetPath = "/ui/assets/style.css"
 
-var pages = template.Must(template.New("").ParseFS(templateFS, "templates/*.html"))
+var pages = template.Must(template.New("").Funcs(template.FuncMap{"stamp": stamp}).ParseFS(templateFS, "templates/*.html"))
 
 // pageData is what every signed-in page's template receives.
 type pageData struct {
@@ -106,6 +106,7 @@ func (s *Server) registerPages() {
 		"status":   s.statusPage,
 		"settings": s.settingsGet,
 		"phone":    s.phoneGet,
+		"outbox":   s.outboxGet,
 	}
 	for _, sec := range sections {
 		if sec.Path == "/ui/" {
