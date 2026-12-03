@@ -95,9 +95,11 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 `deploy/compose.yaml` runs the core, which has no profile and always runs, and one ingress chosen by
 `COMPOSE_PROFILES`: `tailscale` (Serve, configured by `deploy/tailscale/serve.json`), `cloudflare` (`cloudflared`)
 or `caddy` (`deploy/caddy/Caddyfile`). They share one private network; only Caddy publishes host ports.
-`deploy/compose.loopback.yaml` adds the SSH-tunnel port. `deploy/compose_test.go` parses these files and checks
-every rule of `spec/operations.md` 1 and 5, each with a change that must fail it. The files named
-`compose.test*.yaml` are overlays for tests only.
+`deploy/compose.release.yaml` is the same file with the core's source build replaced by the published image,
+pinned by tag and digest. `deploy/compose.loopback.yaml` adds the SSH-tunnel port to either. `deploy/compose_test.go` parses these files and checks
+every rule of `spec/operations.md` 1 and 5 on both files, each with a change that must fail it, and that the
+release file differs from `compose.yaml` only in the core's image. The files named `compose.test*.yaml` are
+overlays for tests only.
 
 | Script | Does |
 |---|---|
@@ -105,6 +107,21 @@ every rule of `spec/operations.md` 1 and 5, each with a change that must fail it
 | `scripts/test-ingress.sh` | Caddy's reading of the Caddyfile, the SSH-tunnel port, and Caddy's log after failed callbacks |
 | `scripts/e2e.sh [--profile caddy]` | the end-to-end failure scenarios, beside the core or through Caddy |
 | `scripts/owner-run.sh` | a profile with its real ingress, the fake bank and the fake phone, on an owner's machine |
+| `scripts/test-compose.sh [--release]` | setup, pairing and syncs through the test compose file, or through the release file with a release build |
+| `scripts/verify-image.sh [--rebuild]` | checks a published image's signature, native SBOM, platforms, provenance and SBOM; rebuilds and compares the binary |
+| `scripts/test-verify-image.sh` | `verify-image.sh` against images signed with a local key in a local registry, signed and not |
+| `scripts/test-release-packaging.sh` | the release workflow's dry run on this machine: everything but pushing and signing |
+
+## Release
+
+A version tag, pushed on its own, starts `.github/workflows/release.yml`, and nothing else does. It runs
+`govulncheck` with the toolchain `go.mod` pins, collects the licences and scans the native SBOM
+(`scripts/native-sbom.sh`); then it builds the image for `linux/amd64` and `linux/arm64` with provenance and an
+SBOM, pushes it to `ghcr.io/ierdnaikme/ledgernode-bridge` under the tag, signs the digest with cosign keyless
+(the certificate names the workflow at the tag), attests the native SBOM, runs `verify-image.sh` and prints the
+digest. A second job rebuilds the binary on a clean host and compares it. There are no GitHub Releases. The image
+carries `THIRD_PARTY_NOTICES.md` and every licence in `/usr/share/doc/lnbridge/`;
+`scripts/collect-go-licenses.sh` stops the image build if a linked module has none.
 
 `docs/guide/` is for people who run Bridge; a test checks that every command it names exists.
 

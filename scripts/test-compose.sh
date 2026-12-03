@@ -1,11 +1,39 @@
 #!/usr/bin/env bash
+# Usage: scripts/test-compose.sh [--release]
+#
+# Without an argument it runs the test build (with the fake bank) from deploy/compose.test.yaml:
+# setup, a bank, pairing, a delivery, an import cut and resumed, and a sync with no changes.
+# With --release it runs deploy/compose.release.yaml as an owner would, with the release build made
+# here in place of the published image: setup, pairing and a sync with no bank, and the release build
+# must refuse the fake bank.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+release=false
+case "${1:-}" in
+  "") ;;
+  --release) release=true ;;
+  *)
+    echo "usage: scripts/test-compose.sh [--release]" >&2
+    exit 2
+    ;;
+esac
 
 project="lnbridge-test-$$"
-compose=(docker compose -p "${project}" -f deploy/compose.test.yaml)
+env_file="$(mktemp)"
+if [[ "${release}" == true ]]; then
+  # The settings an owner's .env holds, so a .env in deploy/ is never read.
+  printf '%s\n' COMPOSE_PROFILES= LNB_PROFILE=caddy LNB_PHONE_HOST=bridge.example.com \
+    LNB_ADMIN_HOST=bridge-admin.example.com >"${env_file}"
+  compose=(docker compose -p "${project}" --env-file "${env_file}"
+    -f deploy/compose.release.yaml -f deploy/compose.test-release.yaml)
+else
+  compose=(docker compose -p "${project}" --env-file "${env_file}" -f deploy/compose.test.yaml)
+fi
 
 cleanup() {
   "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -f "${env_file}"
 }
 trap cleanup EXIT
 
@@ -62,7 +90,12 @@ PY
 }
 
 echo "Building test compose images..."
-"${compose[@]}" build bridge fakephone
+if [[ "${release}" == true ]]; then
+  docker build --target runtime --tag lnbridge:release-test .
+  "${compose[@]}" build fakephone
+else
+  "${compose[@]}" build bridge fakephone
+fi
 "${compose[@]}" up -d bridge
 
 for _ in {1..30}; do
@@ -82,9 +115,24 @@ if [[ -z "${pass}" ]]; then
   exit 1
 fi
 
-echo "Installing fake bank (small)..."
-PTY_SCRIPT="Passphrase: "$'\t'"${pass}\r" \
-  pty_exec "${compose[@]}" exec -it bridge /usr/local/bin/lnbridge test-install-bank small >/dev/null
+if [[ "${release}" == true ]]; then
+  # The control: this is the release build, which has no fake bank.
+  echo "Checking that the release build refuses the fake bank..."
+  if "${compose[@]}" exec -T bridge /usr/local/bin/lnbridge test-install-bank small >/dev/null 2>&1; then
+    echo "the release build installed the fake bank" >&2
+    exit 1
+  fi
+  container="$("${compose[@]}" ps -q bridge)"
+  settings="$(docker inspect --format '{{.Config.Image}} {{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "${container}")"
+  if [[ "${settings}" != "lnbridge:release-test 65532:65532 true 1073741824 1073741824" ]]; then
+    echo "the core does not run as compose.release.yaml says: ${settings}" >&2
+    exit 1
+  fi
+else
+  echo "Installing fake bank (small)..."
+  PTY_SCRIPT="Passphrase: "$'\t'"${pass}\r" \
+    pty_exec "${compose[@]}" exec -it bridge /usr/local/bin/lnbridge test-install-bank small >/dev/null
+fi
 
 echo "Running pair..."
 pair_log="$(mktemp)"
@@ -112,6 +160,18 @@ fi
 pair_res="$("${compose[@]}" run --rm fakephone pair --qr "${qr}")"
 echo "Paired: ${pair_res}"
 wait "${pair_pid}"
+
+if [[ "${release}" == true ]]; then
+  echo "Running a sync with no bank..."
+  sync="$("${compose[@]}" run --rm fakephone sync)"
+  echo "Sync: ${sync}"
+  if [[ "${sync}" != *'"state":"no_changes"'* ]]; then
+    echo "expected no_changes, got: ${sync}" >&2
+    exit 1
+  fi
+  echo "test-compose --release: ok"
+  exit 0
+fi
 
 echo "Running first sync..."
 sync1="$("${compose[@]}" run --rm fakephone sync)"

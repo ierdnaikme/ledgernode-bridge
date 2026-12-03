@@ -1,0 +1,23 @@
+# Test only, on top of compose.release.yaml: the release build made on this machine in place of the
+# published image, and the fake phone on the private network. Used by `scripts/test-compose.sh --release`.
+services:
+  bridge:
+    image: lnbridge:release-test
+    pull_policy: never
+    # Project-named, so a test never takes the name of a real installation on the same host.
+    container_name: !reset null
+
+  fakephone:
+    image: lnbridge-fakephone:test
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.fakephone
+    profiles:
+      - tools
+    volumes:
+      - phone:/state
+    networks:
+      - core
+
+volumes:
+  phone:

@@ -158,14 +158,15 @@ if has_setting LNB_ADMIN_LOOPBACK; then
 fi
 case "${compose_file}" in
   "" | compose.yaml) pass "no SSH-tunnel port" ;;
-  compose.yaml:compose.loopback.yaml)
+  compose.release.yaml) pass "the released image, no SSH-tunnel port" ;;
+  compose.yaml:compose.loopback.yaml | compose.release.yaml:compose.loopback.yaml)
     if [[ "${profile}" == tailscale ]]; then
       fail "the SSH-tunnel port is for caddy and cloudflare; with tailscale the admin page is on the tailnet"
     else
       pass "the SSH-tunnel port is on: 127.0.0.1:8788 on this host"
     fi
     ;;
-  *) fail "COMPOSE_FILE must be compose.yaml:compose.loopback.yaml, or absent" ;;
+  *) fail "COMPOSE_FILE must be compose.yaml or compose.release.yaml, either followed by :compose.loopback.yaml, or absent" ;;
 esac
 
 case "${access}" in

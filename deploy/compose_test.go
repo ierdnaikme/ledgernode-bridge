@@ -48,8 +48,41 @@ func service(c tree, name string) tree {
 	return mapping(mapping(c["services"])[name])
 }
 
-// coreRules lists every rule the core service breaks (spec/operations.md, section 1).
-func coreRules(c tree) []string {
+// files are the two compose files an owner runs: compose.yaml builds the core from this checkout,
+// compose.release.yaml runs the published image. Every rule holds for both.
+var files = []string{"compose.yaml", "compose.release.yaml"}
+
+// releaseImage is the published image, pinned by digest. Until the first release the digest is all
+// zeros, a placeholder no registry holds.
+var releaseImage = regexp.MustCompile(`^ghcr\.io/ierdnaikme/ledgernode-bridge:v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?@sha256:[0-9a-f]{64}$`)
+
+// imageRules lists every rule the core's image breaks: compose.yaml builds it and never pulls an
+// image of the same name; compose.release.yaml pulls the published one by digest and builds nothing.
+func imageRules(s tree, file string) []string {
+	var bad []string
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	if file == "compose.release.yaml" {
+		if img, _ := s["image"].(string); !releaseImage.MatchString(img) {
+			fail("the release file must pin the published image by tag and digest, not %q", img)
+		}
+		for _, key := range []string{"build", "pull_policy"} {
+			if _, ok := s[key]; ok {
+				fail("the release file must not set %s on the core", key)
+			}
+		}
+		return bad
+	}
+	if b := mapping(s["build"]); b["context"] != ".." || b["target"] != "runtime" {
+		fail("the core must be built from the repository's runtime stage")
+	}
+	if s["image"] != "lnbridge:local" || s["pull_policy"] != "never" {
+		fail("a source build must never pull an image of the same name")
+	}
+	return bad
+}
+
+// coreRules lists every rule the core service of a file breaks (spec/operations.md, section 1).
+func coreRules(c tree, file string) []string {
 	var bad []string
 	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
 	s := service(c, "bridge")
@@ -59,14 +92,7 @@ func coreRules(c tree) []string {
 	if _, ok := s["profiles"]; ok {
 		fail("the core has a profile, so it would not always run")
 	}
-	// No Bridge image is published yet: this file builds it from source, and the release file pins it
-	// by digest.
-	if b := mapping(s["build"]); b["context"] != ".." || b["target"] != "runtime" {
-		fail("the core must be built from the repository's runtime stage")
-	}
-	if s["image"] != "lnbridge:local" || s["pull_policy"] != "never" {
-		fail("a source build must never pull an image of the same name")
-	}
+	bad = append(bad, imageRules(s, file)...)
 	if s["container_name"] != "bridge" {
 		fail("the terminal commands run as `docker exec -it bridge …`")
 	}
@@ -143,8 +169,10 @@ func coreRules(c tree) []string {
 
 func TestCoreService(t *testing.T) {
 	t.Parallel()
-	if bad := coreRules(load(t, "compose.yaml")); len(bad) > 0 {
-		t.Fatalf("compose.yaml breaks:\n%s", strings.Join(bad, "\n"))
+	for _, file := range files {
+		if bad := coreRules(load(t, file), file); len(bad) > 0 {
+			t.Errorf("%s breaks:\n%s", file, strings.Join(bad, "\n"))
+		}
 	}
 }
 
@@ -172,7 +200,109 @@ func TestCoreServiceRefuses(t *testing.T) {
 			t.Parallel()
 			c := load(t, "compose.yaml")
 			change(c)
-			if len(coreRules(c)) == 0 {
+			if len(coreRules(c, "compose.yaml")) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// Each change breaks the release file's image rule; the unchanged file passes (TestCoreService).
+func TestReleaseCoreRefuses(t *testing.T) {
+	t.Parallel()
+	const pinned = "ghcr.io/ierdnaikme/ledgernode-bridge:v1.2.3@sha256:"
+	digest := strings.Repeat("ab", 32)
+	for name, change := range map[string]func(s tree){
+		"a source build":       func(s tree) { s["build"] = tree{"context": "..", "target": "runtime"} },
+		"a tag only":           func(s tree) { s["image"] = "ghcr.io/ierdnaikme/ledgernode-bridge:v1.2.3" },
+		"a digest only":        func(s tree) { s["image"] = "ghcr.io/ierdnaikme/ledgernode-bridge@sha256:" + digest },
+		"latest":               func(s tree) { s["image"] = "ghcr.io/ierdnaikme/ledgernode-bridge:latest@sha256:" + digest },
+		"another repository":   func(s tree) { s["image"] = "ghcr.io/someone/ledgernode-bridge:v1.2.3@sha256:" + digest },
+		"another registry":     func(s tree) { s["image"] = "docker.io/ierdnaikme/ledgernode-bridge:v1.2.3@sha256:" + digest },
+		"a short digest":       func(s tree) { s["image"] = pinned + digest[:63] },
+		"a capital digest":     func(s tree) { s["image"] = pinned + strings.ToUpper(digest) },
+		"the local image":      func(s tree) { s["image"] = "lnbridge:local" },
+		"never pulled":         func(s tree) { s["pull_policy"] = "never" },
+		"a tag that is no tag": func(s tree) { s["image"] = "ghcr.io/ierdnaikme/ledgernode-bridge:main@sha256:" + digest },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := load(t, "compose.release.yaml")
+			change(service(c, "bridge"))
+			if len(coreRules(c, "compose.release.yaml")) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// A released version, or a pre-release, pinned by a real digest passes, like the placeholder.
+func TestReleaseCoreAcceptsAVersion(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"v1.2.3", "v1.2.3-rc.1"} {
+		c := load(t, "compose.release.yaml")
+		service(c, "bridge")["image"] = "ghcr.io/ierdnaikme/ledgernode-bridge:" + version + "@sha256:" + strings.Repeat("ab", 32)
+		if bad := coreRules(c, "compose.release.yaml"); len(bad) > 0 {
+			t.Errorf("%s refused: %v", version, bad)
+		}
+	}
+}
+
+// releaseDiffers lists what the release file changes besides the core's image: nothing may differ,
+// so the release file can't drift from the source file the end-to-end tests run.
+func releaseDiffers(source, release tree) []string {
+	for _, c := range []tree{source, release} {
+		s := service(c, "bridge")
+		for _, key := range []string{"build", "image", "pull_policy"} {
+			delete(s, key)
+		}
+	}
+	var bad []string
+	for _, key := range []string{"name", "services", "networks", "volumes"} {
+		if !reflect.DeepEqual(source[key], release[key]) {
+			bad = append(bad, "the release file's "+key+" differ from compose.yaml's")
+		}
+	}
+	for key := range release {
+		if _, ok := source[key]; !ok {
+			bad = append(bad, "the release file adds "+key)
+		}
+	}
+	for key := range source {
+		if _, ok := release[key]; !ok {
+			bad = append(bad, "the release file drops "+key)
+		}
+	}
+	return bad
+}
+
+func TestReleaseMatchesSource(t *testing.T) {
+	t.Parallel()
+	if bad := releaseDiffers(load(t, "compose.yaml"), load(t, "compose.release.yaml")); len(bad) > 0 {
+		t.Fatalf("compose.release.yaml differs from compose.yaml beyond the core's image:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestReleaseMatchesSourceRefuses(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(c tree){
+		"another memory limit": func(c tree) { service(c, "bridge")["mem_limit"] = "2g" },
+		"another variable": func(c tree) {
+			mapping(service(c, "bridge")["environment"])["LNB_TEST_SCENARIO"] = "small"
+		},
+		"another ingress image": func(c tree) {
+			service(c, "caddy")["image"] = "caddy:2.10.0@sha256:" + strings.Repeat("0", 64)
+		},
+		"another project name": func(c tree) { c["name"] = "bridge" },
+		"a dropped volume":     func(c tree) { delete(mapping(c["volumes"]), "caddy-config") },
+		"a fourth service":     func(c tree) { mapping(c["services"])["watchtower"] = tree{"image": "x"} },
+		"a top-level setting":  func(c tree) { c["x-extra"] = tree{} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			release := load(t, "compose.release.yaml")
+			change(release)
+			if len(releaseDiffers(load(t, "compose.yaml"), release)) == 0 {
 				t.Fatal("accepted")
 			}
 		})
@@ -294,21 +424,23 @@ func ingressRules(c tree, profile string) []string {
 // Every service but the core belongs to exactly one known profile, so one profile runs one ingress.
 func TestOneIngressPerProfile(t *testing.T) {
 	t.Parallel()
-	c := load(t, "compose.yaml")
-	seen := map[string]string{}
-	for name := range mapping(c["services"]) {
-		if name == "bridge" {
-			continue
+	for _, file := range files {
+		c := load(t, file)
+		seen := map[string]string{}
+		for name := range mapping(c["services"]) {
+			if name == "bridge" {
+				continue
+			}
+			p := list(service(c, name)["profiles"])
+			if len(p) != 1 || profiles[p[0]] != name {
+				t.Errorf("%s: service %s has profiles %v", file, name, p)
+				continue
+			}
+			if other, ok := seen[p[0]]; ok {
+				t.Errorf("%s: profile %s runs both %s and %s", file, p[0], other, name)
+			}
+			seen[p[0]] = name
 		}
-		p := list(service(c, name)["profiles"])
-		if len(p) != 1 || profiles[p[0]] != name {
-			t.Errorf("service %s has profiles %v", name, p)
-			continue
-		}
-		if other, ok := seen[p[0]]; ok {
-			t.Errorf("profile %s runs both %s and %s", p[0], other, name)
-		}
-		seen[p[0]] = name
 	}
 }
 
@@ -370,8 +502,10 @@ func tailscaleRules(c, serve tree) []string {
 
 func TestTailscaleProfile(t *testing.T) {
 	t.Parallel()
-	if bad := tailscaleRules(load(t, "compose.yaml"), serveConfig(t, "tailscale/serve.json")); len(bad) > 0 {
-		t.Fatalf("the tailscale profile breaks:\n%s", strings.Join(bad, "\n"))
+	for _, file := range files {
+		if bad := tailscaleRules(load(t, file), serveConfig(t, "tailscale/serve.json")); len(bad) > 0 {
+			t.Errorf("%s: the tailscale profile breaks:\n%s", file, strings.Join(bad, "\n"))
+		}
 	}
 }
 
@@ -436,8 +570,10 @@ func cloudflaredRules(c tree) []string {
 
 func TestCloudflareProfile(t *testing.T) {
 	t.Parallel()
-	if bad := cloudflaredRules(load(t, "compose.yaml")); len(bad) > 0 {
-		t.Fatalf("the cloudflare profile breaks:\n%s", strings.Join(bad, "\n"))
+	for _, file := range files {
+		if bad := cloudflaredRules(load(t, file)); len(bad) > 0 {
+			t.Errorf("%s: the cloudflare profile breaks:\n%s", file, strings.Join(bad, "\n"))
+		}
 	}
 }
 
@@ -524,8 +660,10 @@ func readText(t *testing.T, path string) string {
 
 func TestCaddyProfile(t *testing.T) {
 	t.Parallel()
-	if bad := caddyRules(load(t, "compose.yaml"), readText(t, "caddy/Caddyfile")); len(bad) > 0 {
-		t.Fatalf("the caddy profile breaks:\n%s", strings.Join(bad, "\n"))
+	for _, file := range files {
+		if bad := caddyRules(load(t, file), readText(t, "caddy/Caddyfile")); len(bad) > 0 {
+			t.Errorf("%s: the caddy profile breaks:\n%s", file, strings.Join(bad, "\n"))
+		}
 	}
 }
 

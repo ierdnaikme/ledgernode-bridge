@@ -48,13 +48,15 @@ func TestCheckHostAccepts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, env := range map[string]string{
-		"the example": string(example),
-		"caddy":       caddyEnv,
-		"cloudflare":  cloudflareEnv,
-		"tailscale":   tailscaleEnv,
-		"loopback":    caddyEnv + "COMPOSE_FILE=compose.yaml:compose.loopback.yaml\n",
-		"quoted":      strings.ReplaceAll(caddyEnv, "=bridge.example.com", `="bridge.example.com"`),
-		"a comment":   caddyEnv + "# LNB_PROFILE=tailscale\n",
+		"the example":           string(example),
+		"caddy":                 caddyEnv,
+		"cloudflare":            cloudflareEnv,
+		"tailscale":             tailscaleEnv,
+		"loopback":              caddyEnv + "COMPOSE_FILE=compose.yaml:compose.loopback.yaml\n",
+		"release":               tailscaleEnv + "COMPOSE_FILE=compose.release.yaml\n",
+		"release with loopback": caddyEnv + "COMPOSE_FILE=compose.release.yaml:compose.loopback.yaml\n",
+		"quoted":                strings.ReplaceAll(caddyEnv, "=bridge.example.com", `="bridge.example.com"`),
+		"a comment":             caddyEnv + "# LNB_PROFILE=tailscale\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -92,15 +94,17 @@ func TestCheckHostRefuses(t *testing.T) {
 		"names two levels apart":   {replace(cloudflareEnv, "=bridge-admin.example.com", "=admin.bridge.example.com"), "one level below the same domain"},
 		"two unrelated domains": {replace(replace(cloudflareEnv, "=bridge.example.com", "=example.com"), "=bridge-admin.example.com", "=example.net"),
 			"one level below your domain"},
-		"no tunnel token":          {replace(cloudflareEnv, "TUNNEL_TOKEN=secret-tunnel-token-value", "TUNNEL_TOKEN="), "TUNNEL_TOKEN must hold"},
-		"access neither 0 nor 1":   {replace(cloudflareEnv, "LNB_ACCESS_CONFIRMED=1", "LNB_ACCESS_CONFIRMED=yes"), "LNB_ACCESS_CONFIRMED must be 0 or 1"},
-		"tailscale without 8443":   {replace(tailscaleEnv, "=bridge.example.ts.net:8443", "=bridge.example.ts.net"), "followed by :8443"},
-		"tailscale another name":   {replace(tailscaleEnv, "=bridge.example.ts.net:8443", "=other.example.ts.net:8443"), "followed by :8443"},
-		"tailscale outside ts.net": {strings.ReplaceAll(tailscaleEnv, "example.ts.net", "example.com"), "tailnet name"},
-		"loopback with tailscale":  {tailscaleEnv + "COMPOSE_FILE=compose.yaml:compose.loopback.yaml\n", "the SSH-tunnel port is for caddy and cloudflare"},
-		"another compose file":     {caddyEnv + "COMPOSE_FILE=compose.yaml:mine.yaml\n", "COMPOSE_FILE must be"},
-		"loopback in .env":         {caddyEnv + "LNB_ADMIN_LOOPBACK=1\n", "remove LNB_ADMIN_LOOPBACK"},
-		"sandbox neither 0 nor 1":  {caddyEnv + "LNB_GOCARDLESS_SANDBOX=yes\n", "LNB_GOCARDLESS_SANDBOX must be 0 or 1"},
+		"no tunnel token":             {replace(cloudflareEnv, "TUNNEL_TOKEN=secret-tunnel-token-value", "TUNNEL_TOKEN="), "TUNNEL_TOKEN must hold"},
+		"access neither 0 nor 1":      {replace(cloudflareEnv, "LNB_ACCESS_CONFIRMED=1", "LNB_ACCESS_CONFIRMED=yes"), "LNB_ACCESS_CONFIRMED must be 0 or 1"},
+		"tailscale without 8443":      {replace(tailscaleEnv, "=bridge.example.ts.net:8443", "=bridge.example.ts.net"), "followed by :8443"},
+		"tailscale another name":      {replace(tailscaleEnv, "=bridge.example.ts.net:8443", "=other.example.ts.net:8443"), "followed by :8443"},
+		"tailscale outside ts.net":    {strings.ReplaceAll(tailscaleEnv, "example.ts.net", "example.com"), "tailnet name"},
+		"loopback with tailscale":     {tailscaleEnv + "COMPOSE_FILE=compose.yaml:compose.loopback.yaml\n", "the SSH-tunnel port is for caddy and cloudflare"},
+		"another compose file":        {caddyEnv + "COMPOSE_FILE=compose.yaml:mine.yaml\n", "COMPOSE_FILE must be"},
+		"both compose files":          {caddyEnv + "COMPOSE_FILE=compose.yaml:compose.release.yaml\n", "COMPOSE_FILE must be"},
+		"release loopback, tailscale": {tailscaleEnv + "COMPOSE_FILE=compose.release.yaml:compose.loopback.yaml\n", "the SSH-tunnel port is for caddy and cloudflare"},
+		"loopback in .env":            {caddyEnv + "LNB_ADMIN_LOOPBACK=1\n", "remove LNB_ADMIN_LOOPBACK"},
+		"sandbox neither 0 nor 1":     {caddyEnv + "LNB_GOCARDLESS_SANDBOX=yes\n", "LNB_GOCARDLESS_SANDBOX must be 0 or 1"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
