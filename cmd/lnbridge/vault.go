@@ -80,9 +80,11 @@ func vaultMain(stderr io.Writer) int {
 // commandsOf are the terminal commands the vault process runs, by name.
 func commandsOf(env commands.Env) map[string]control.Command {
 	m := map[string]control.Command{
-		"setup":  commands.Setup(env),
-		"pair":   commands.Pair(env),
-		"rotate": commands.Rotate(env),
+		"setup":            commands.Setup(env),
+		"pair":             commands.Pair(env),
+		"rotate":           commands.Rotate(env),
+		"recovery-code":    commands.RecoveryCode(env),
+		"reset-passphrase": commands.ResetPassphrase(env),
 	}
 	addTestCommands(m)
 	return m
