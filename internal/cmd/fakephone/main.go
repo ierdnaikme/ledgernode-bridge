@@ -64,7 +64,7 @@ func run(args []string) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: fakephone [flags] pair|sync|manifest|import|ack|download-stream ...")
+		fmt.Fprintln(os.Stderr, "usage: fakephone [flags] pair|sync|manifest|import|ack|download-stream|job|soak|strangers ...")
 		return 2
 	}
 	var err error
@@ -85,6 +85,8 @@ func run(args []string) int {
 		err = cmdJob(cfg, rest[1:])
 	case "soak":
 		err = cmdSoak(cfg, rest[1:])
+	case "strangers":
+		err = cmdStrangers(cfg, rest[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", rest[0])
 		return 2
