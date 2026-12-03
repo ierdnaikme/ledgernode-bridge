@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -239,4 +240,30 @@ func (s *Session) storePairing(ctx context.Context, old []wire.UUID, now time.Ti
 		}
 	}
 	return tx.Commit()
+}
+
+// PairingInfo is what the admin page shows of the pairing: ids and when it was made, nothing a phone
+// keeps secret.
+type PairingInfo struct {
+	RecipientID    wire.UUID
+	SlotID         wire.UUID
+	InstallationID wire.UUID
+	PairedAt       time.Time
+}
+
+// Pairing returns the stored pairing, or false when no phone is paired.
+func (s *Session) Pairing(ctx context.Context) (PairingInfo, bool, error) {
+	var r, slot, inst []byte
+	var at int64
+	err := s.db.QueryRowContext(ctx, `SELECT recipient_id, slot_id, installation_id, paired_at FROM pairing WHERE singleton = 1`).
+		Scan(&r, &slot, &inst, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PairingInfo{}, false, nil
+	}
+	if err != nil {
+		return PairingInfo{}, false, err
+	}
+	// The schema checks every id's length.
+	return PairingInfo{RecipientID: wire.UUID(r), SlotID: wire.UUID(slot), InstallationID: wire.UUID(inst),
+		PairedAt: time.Unix(at, 0).UTC()}, true, nil
 }

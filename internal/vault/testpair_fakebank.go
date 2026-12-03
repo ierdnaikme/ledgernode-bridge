@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
 )
@@ -74,4 +75,14 @@ func PairForTests(ctx context.Context, s *Session) (TestPhone, error) {
 		}
 	}
 	return p, s.repairGate(ctx)
+}
+
+// NoRoomForTests makes the room checks of a rotation find no free bytes while on is true, so a test can
+// leave a rotation owed.
+func NoRoomForTests(on bool) {
+	if on {
+		freeBytes = func(string) (uint64, error) { return 0, nil }
+		return
+	}
+	freeBytes = durable.FreeBytes
 }

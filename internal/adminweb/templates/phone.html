@@ -1,0 +1,59 @@
+{{define "pair-help"}}<p>Pair a phone from a terminal on the host:</p>
+<p><code>docker exec -it bridge lnbridge pair</code></p>
+<p class="hint">The command shows a QR code to scan with the app. Pairing a new phone replaces the one paired now. It never happens on this page, so no web page sees the pairing secret.</p>{{end}}
+
+{{define "page-phone"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if eq .Phone "paired"}}
+<section class="card">
+  <div class="card-body">
+    <dl class="kv">
+      <dt>State</dt><dd><span class="pill ok">Paired</span></dd>
+      <dt>Recipient</dt><dd class="mono">{{.RecipientID}}</dd>
+      {{if .SlotID}}<dt>Device slot</dt><dd class="mono">{{.SlotID}}</dd>
+      <dt>App installation</dt><dd class="mono">{{.InstallationID}}</dd>
+      <dt>Paired</dt><dd>{{.PairedAt}}</dd>{{end}}
+      <dt>Last request</dt><dd>{{if .FrontRunning}}{{.LastRequest}}{{else}}unknown: Bridge's front process didn't answer{{end}}</dd>
+    </dl>
+  </div>
+  <div class="card-foot"><a class="btn quiet-danger" href="/ui/phone/revoke">Revoke this phone…</a></div>
+</section>
+<section class="card"><div class="card-body">{{template "pair-help"}}</div></section>
+{{else if eq .Phone "shut-out"}}
+<section class="card">
+  <div class="card-body">
+    <dl class="kv">
+      <dt>State</dt><dd><span class="pill neg">Shut out</span></dd>
+      <dt>Recipient</dt><dd class="mono">{{.RecipientID}}</dd>
+    </dl>
+    <p>Its revoke marker is written; the vault finishes the revoke at its next open.</p>
+  </div>
+</section>
+<section class="card"><div class="card-body">{{template "pair-help"}}</div></section>
+{{else}}
+<section class="card"><div class="card-body"><p><span class="pill warn">No phone is paired</span></p>{{template "pair-help"}}</div></section>
+{{end}}
+{{if .RotationOwed}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>A rotation is owed</strong><span>Run <code>lnbridge rotate</code> in a terminal on the host.</span></div></div>{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}
+
+{{define "page-phone-revoke"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+<section class="card danger-zone">
+  <div class="card-body">
+    <p>The phone <span class="mono">{{.RecipientID}}</span> is shut out at once. Bridge then removes its token, its unlock slot and the files that wait for it, and makes a new root key, so its credential opens nothing fetched afterwards.</p>
+    <p>To use a phone again, pair it from a terminal on the host.</p>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/phone/revoke">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="recipient_id" value="{{.RecipientID}}">
+      <button class="danger" type="submit">Revoke the phone</button>
+    </form>
+    <a class="btn plain" href="/ui/phone">Cancel</a>
+  </div>
+</section>
+{{end}}
+{{template "shell-close" .}}{{end}}
