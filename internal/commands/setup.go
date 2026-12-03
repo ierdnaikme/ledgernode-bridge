@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/pairing"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
@@ -30,7 +31,10 @@ const typeBackTries = 3
 type Env struct {
 	Root vaultfs.Root
 	Life *vaultproc.Life
-	Now  func() time.Time
+	// Pairing is the window `pair` opens; PhoneHost is the phone API's name the QR carries.
+	Pairing   *pairing.Window
+	PhoneHost string
+	Now       func() time.Time
 }
 
 func (e Env) now() time.Time {

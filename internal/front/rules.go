@@ -131,6 +131,9 @@ type Route struct {
 	Cap     int64    // the body cap in bytes, or NoBody
 	Auth    AuthKind // what the route asks of the phone
 	Op      string   // the signed operation, for AuthSigned
+	// Before, if set, runs after the route matched and before the token or the body is read; it
+	// answers and returns false to stop the request.
+	Before  func(w http.ResponseWriter, r *http.Request) bool
 	Handler http.Handler
 }
 

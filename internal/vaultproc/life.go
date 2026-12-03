@@ -102,6 +102,7 @@ type Life struct {
 	done       chan struct{} // closed when the process should exit
 	wake       chan struct{} // a change that may move the next deadline
 	argon      argonQueue
+	holding    string // the work that keeps new syncs out, such as a pairing, or ""
 }
 
 // Held is a challenge the process holds for a phone: the bytes every read returns, what the process
@@ -243,6 +244,9 @@ func (l *Life) Begin(kind Kind, name string) (*Work, error) {
 	if l.retired {
 		return nil, ErrRetired
 	}
+	if kind == KindSync && l.holding != "" {
+		return nil, &BusyError{Kind: kind, Running: l.holding}
+	}
 	if kind == KindSync || kind == KindCommand {
 		for w := range l.works {
 			if w.kind == kind {
@@ -269,6 +273,38 @@ func (l *Life) Begin(kind Kind, name string) (*Work, error) {
 	l.pageUntil = time.Time{}
 	l.poke()
 	return w, nil
+}
+
+// HoldSyncs keeps new syncs out while a change that must not meet one runs, such as the steps of a
+// pairing: Begin refuses a sync with a *BusyError naming it. It fails the same way when a sync runs
+// already, or another holder holds. The caller calls release when the change is done.
+func (l *Life) HoldSyncs(name string) (release func(), err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.holding != "" {
+		return nil, &BusyError{Kind: KindCommand, Running: l.holding}
+	}
+	for w := range l.works {
+		if w.kind == KindSync {
+			return nil, &BusyError{Kind: KindSync, Running: w.name}
+		}
+	}
+	l.holding = name
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			l.mu.Lock()
+			l.holding = ""
+			l.mu.Unlock()
+		})
+	}, nil
+}
+
+// SyncsHeld reports whether HoldSyncs keeps new syncs out.
+func (l *Life) SyncsHeld() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.holding != ""
 }
 
 // Running reports how many pieces of work of the kind run.

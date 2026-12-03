@@ -27,8 +27,15 @@ const AskBit = uint64(1) << 63
 
 // Handler answers one request. It runs on the server's only receiving goroutine, so it answers at
 // once and starts long work (a sync, a command) on its own goroutine, holding a Work. A request's
-// file, if any, belongs to the handler.
+// file, if any, belongs to the handler. A handler whose answer needs such work returns Later and
+// answers with Reply when the work is done; front's request stays open until then.
 type Handler func(m link.Message) link.Message
+
+// kindLater is never sent: it marks a handler's answer that comes later, through Reply.
+const kindLater = "\x00later"
+
+// Later is a handler's answer when it answers later, with Reply.
+var Later = link.Message{Kind: kindLater}
 
 // Server is the vault process's end of the link: it answers front's requests under the process's
 // life rules, and tells front when the process may exit.
@@ -86,6 +93,12 @@ func (s *Server) Ask(ctx context.Context, m link.Message) (link.Message, error) 
 	case <-ctx.Done():
 		return link.Message{}, context.Cause(ctx)
 	}
+}
+
+// Reply answers front's request id, for a handler that returned Later.
+func (s *Server) Reply(id uint64, m link.Message) {
+	m.ID = id
+	s.send(m)
 }
 
 // Notify tells front something it doesn't answer.
@@ -207,9 +220,10 @@ func (s *Server) handle(m link.Message) bool {
 			closeFile(m)
 			s.send(link.Message{Kind: KindError, ID: m.ID, Body: []byte("unknown message")})
 		default:
-			answer := h(m)
-			answer.ID = m.ID
-			s.send(answer)
+			if answer := h(m); answer.Kind != kindLater {
+				answer.ID = m.ID
+				s.send(answer)
+			}
 		}
 	}
 	s.life.Check()

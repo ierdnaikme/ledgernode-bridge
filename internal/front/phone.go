@@ -41,6 +41,17 @@ func SetHandler(routes []Route, method, pattern string, h http.Handler) {
 	panic("front: no route " + method + " " + pattern)
 }
 
+// SetBefore gives the route with this method and pattern a check that runs before its body is read.
+func SetBefore(routes []Route, method, pattern string, before func(http.ResponseWriter, *http.Request) bool) {
+	for i := range routes {
+		if routes[i].Method == method && routes[i].Pattern == pattern {
+			routes[i].Before = before
+			return
+		}
+	}
+	panic("front: no route " + method + " " + pattern)
+}
+
 // health never starts a vault process.
 func health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, healthBody)
@@ -59,7 +70,7 @@ func Client(r *http.Request) string {
 type Gatekeeper func(w http.ResponseWriter, r *http.Request, client string) bool
 
 // PhoneHandler serves 8787. In order: the answer headers, the Host, duplicate headers, the client
-// address, the gatekeeper, the route (404, 405 with Allow), the token and the revoke marker (401), the
+// address, the gatekeeper, the route (404, 405 with Allow), the route's own check before the body, the token and the revoke marker (401), the
 // body rules (400, 413), the signature (401), the body's type (400), then the route's handler.
 func PhoneHandler(s Settings, routes []Route, gate Gatekeeper, auth *Auth) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +107,9 @@ func PhoneHandler(s Settings, routes []Route, gate Gatekeeper, auth *Auth) http.
 		}
 		for k, v := range vals {
 			r.SetPathValue(k, v)
+		}
+		if rt.Before != nil && !rt.Before(w, r) {
+			return
 		}
 		var phone *Phone
 		if rt.Auth != AuthNone {

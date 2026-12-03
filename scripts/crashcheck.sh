@@ -2,7 +2,7 @@
 # Stop every vault operation at every fault point it passes, by a real kill, an injected I/O error,
 # a full disk and a modelled power cut, and check what is left (spec/storage.md, section 8). Runs on
 # Linux in Docker, with a tmpfs limited in size and in inodes for the full-disk runs (a marker is an
-# empty file, which needs an inode but no block). Ends with two control runs that must find failures.
+# empty file, which needs an inode but no block). Ends with control runs that must find failures.
 #
 # Usage: scripts/crashcheck.sh
 set -euo pipefail
@@ -25,4 +25,6 @@ exec docker run --rm --user 65532:65532 \
     echo "control: a pointer written without syncing its directory was noticed"
     LNB_TEST_MUTANT=statements-before-manifest /tmp/crashcheck -mode kill -ops outbox-ack -work /tmp/control-outbox -expect-failures >/tmp/control-outbox.log
     echo "control: deleting stored statements before writing the manifest was noticed"
+    LNB_TEST_MUTANT=pair-without-markers /tmp/crashcheck -mode kill -ops pair -work /tmp/control-pair -expect-failures >/tmp/control-pair.log
+    echo "control: a pairing that ends the old phone without its marker was noticed"
   '

@@ -53,6 +53,9 @@ type Credential struct {
 	Secret []byte
 	// RecipientID names the device slot; only for KindDevice.
 	RecipientID wire.UUID
+	// Derived says that Secret is a passphrase's Argon2id output already (PreparePassphrase), so an
+	// open doesn't run Argon2id again.
+	Derived bool
 }
 
 // Passphrase makes a passphrase credential.
@@ -325,6 +328,10 @@ func openRoot(g *gate.Gate, cred Credential) ([]byte, wire.UUID, error) {
 	var err error
 	switch cred.Kind {
 	case unlock.KindPassphrase:
+		if cred.Derived {
+			raw = append([]byte(nil), cred.Secret...)
+			break
+		}
 		raw, err = passphraseCredential(cred.Secret, *slot.Argon2)
 	case unlock.KindRecovery:
 		raw, err = unlock.ParseRecovery(string(cred.Secret))
@@ -468,6 +475,33 @@ func decodeBridgeKey(b []byte) (ed25519.PrivateKey, error) {
 	}
 	defer wire.Wipe(seed)
 	return ed25519.NewKeyFromSeed(seed), nil
+}
+
+// PreparePassphrase runs Argon2id for the passphrase slot the current gate lists and checks that the
+// result opens the root. It returns a credential that opens the passphrase slot later without running
+// Argon2id again, for as long as the passphrase isn't changed; a rotation keeps the slot. It opens no
+// database and keeps nothing else. The caller wipes the credential's Secret.
+func PreparePassphrase(root vaultfs.Root, passphrase []byte) (Credential, error) {
+	g, _, err := gate.Current(root)
+	if err != nil {
+		return Credential{}, err
+	}
+	slot := g.SlotOf(unlock.KindPassphrase)
+	if slot == nil {
+		return Credential{}, ErrWrongCredential
+	}
+	raw, err := passphraseCredential(passphrase, *slot.Argon2)
+	if err != nil {
+		return Credential{}, err
+	}
+	cred := Credential{Kind: unlock.KindPassphrase, Secret: raw, Derived: true}
+	rootKey, _, err := openRoot(g, cred)
+	if err != nil {
+		wire.Wipe(raw)
+		return Credential{}, err
+	}
+	wire.Wipe(rootKey)
+	return cred, nil
 }
 
 // CheckDevice is step 3 of a sync's admission (spec/unlock.md, section 8): it derives the device slot

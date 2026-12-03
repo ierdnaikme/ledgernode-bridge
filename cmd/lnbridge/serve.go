@@ -57,17 +57,19 @@ func serveMain(stderr io.Writer) int {
 		return 1
 	}
 	syncs := &front.Syncs{Vault: sv, Jobs: store, Log: logger, Kill: sv.Stop}
+	pairs := &front.Pairing{Vault: sv, Failures: lim.Pairing, Log: logger}
 	sv.OnMessage = func(m link.Message) {
 		if m.File != nil {
 			_ = m.File.Close()
 		}
-		if !syncs.OnJob(m) && !lim.OnVaultMessage(m) {
+		if !syncs.OnJob(m) && !lim.OnVaultMessage(m) && !pairs.OnMessage(m) {
 			logger.Printf("the vault process sent %q, which front doesn't know", m.Kind)
 		}
 	}
 	sv.OnExit = func(err error) {
 		lim.AdminProcessEnded()
 		syncs.VaultEnded()
+		pairs.VaultEnded()
 		if err != nil {
 			logger.Printf("the vault process ended: %v", err)
 			return
@@ -76,6 +78,8 @@ func serveMain(stderr io.Writer) int {
 	}
 	auth := front.NewAuth(root, logger)
 	routes := front.Routes()
+	front.SetBefore(routes, http.MethodPost, "/v1/pair/complete", pairs.Before)
+	front.SetHandler(routes, http.MethodPost, "/v1/pair/complete", pairs.Handler())
 	front.SetHandler(routes, http.MethodGet, "/v1/sync/challenge", front.ChallengeHandler(sv, logger))
 	front.SetHandler(routes, http.MethodPost, "/v1/sync", syncs.Post())
 	front.SetHandler(routes, http.MethodGet, "/v1/sync/{job_id}", syncs.Status())

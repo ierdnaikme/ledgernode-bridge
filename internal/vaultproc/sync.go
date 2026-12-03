@@ -129,7 +129,7 @@ func (s *Syncs) approve(b []byte) link.Message {
 	s.mu.Lock()
 	busy := len(s.pending) > 0
 	s.mu.Unlock()
-	if busy || s.life.Running(KindSync) > 0 {
+	if busy || s.life.Running(KindSync) > 0 || s.life.SyncsHeld() {
 		return link.Message{Kind: KindBusy}
 	}
 	// Step 1: the phone's current challenge, by its ids, with every cleartext value equal.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/gate"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/pair"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/sqlcipher"
 	vaultstate "github.com/ierdnaikme/ledgernode-bridge/internal/state"
@@ -45,6 +47,11 @@ type state struct {
 	Account        string
 	Delivery       string
 	Batches        []batchRecord
+	// The phone a pairing adds: its public keys and installation, and its request body.
+	NewSigning      []byte
+	NewRecipientKey []byte
+	NewInstallation string
+	NewBody         []byte
 }
 
 type harness struct {
@@ -289,6 +296,36 @@ var operations = map[string]operation{
 			return nil
 		},
 	},
+	"pair": {
+		paired: true,
+		setup: func(_ context.Context, h *harness) error {
+			h.st.NewSigning, _ = wire.DeriveP256(randomBytes(32))
+			h.st.NewRecipientKey, _ = wire.DeriveP256(randomBytes(32))
+			h.st.NewInstallation = wire.NewUUID().String()
+			h.st.NewBody = []byte(`{"stands for":"the checked pairing request"}`)
+			return nil
+		},
+		run: func(ctx context.Context, h *harness) error {
+			s, err := vault.Open(ctx, h.root, vault.Passphrase([]byte(h.st.Passphrase)), h.now)
+			if err != nil {
+				return err
+			}
+			phone := pair.Phone{InstallationID: h.st.NewInstallation, RecipientKey: wire.B64(h.st.NewRecipientKey),
+				SigningKey: wire.B64(h.st.NewSigning)}
+			p, err := s.Pair(ctx, phone, h.st.NewBody, h.now)
+			if err != nil {
+				if !durable.IsCrash(err) {
+					_ = s.Close()
+				}
+				return err
+			}
+			if err := s.Close(); err != nil {
+				return err
+			}
+			return p.RotateError
+		},
+		check: checkPaired,
+	},
 	"remove-recovery": {
 		recovery: true,
 		run: func(ctx context.Context, h *harness) error {
@@ -335,6 +372,44 @@ func checkRevoked(ctx context.Context, h *harness, current *gate.Gate, _ string)
 		return errors.New("a revoked phone opens the vault")
 	}
 	return h.oldSecretOpensNothing(current, h.device())
+}
+
+// checkPaired: a pairing either never stored the new phone, or stored it and shut the old one out.
+// The old phone is paired, or shut out with its marker (a crash between the marker and the
+// transaction leaves no phone paired), or replaced by the new phone; never both paired.
+func checkPaired(ctx context.Context, h *harness, current *gate.Gate, pass string) error {
+	if current.Pairing == nil || current.Pairing.RecipientID == h.recipient() {
+		return checkRevoked(ctx, h, current, pass)
+	}
+	// The new phone is paired: the old one has its marker and opens nothing current.
+	if !markers.Refused(h.root, current.ConnectorID, h.recipient()) {
+		return errors.New("the new phone is paired, but the old one has no marker")
+	}
+	if opensVault(ctx, h, h.device()) {
+		return errors.New("the replaced phone opens the vault")
+	}
+	if err := h.oldSecretOpensNothing(current, h.device()); err != nil {
+		return err
+	}
+	if !bytes.Equal(current.Pairing.SigningKey, h.st.NewSigning) {
+		return errors.New("the gate lists a pairing that is neither the old phone nor the new one")
+	}
+	devices := 0
+	for _, slot := range current.Slots {
+		if slot.Kind == unlock.KindDevice {
+			devices++
+			if slot.RecipientID != current.Pairing.RecipientID {
+				return errors.New("a device slot of another phone stays beside the new pairing")
+			}
+		}
+	}
+	if devices != 1 {
+		return fmt.Errorf("%d device slots beside the new pairing", devices)
+	}
+	if _, err := os.Stat(h.root.OutboxDir(h.recipient())); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("the old phone's outbox stays: %w", err)
+	}
+	return nil
 }
 
 func checkPassphraseChange(_ context.Context, h *harness, current *gate.Gate, pass string) error {
