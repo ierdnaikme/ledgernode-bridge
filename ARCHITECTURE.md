@@ -19,7 +19,9 @@ Bridge is one binary, `lnbridge`, started without a shell.
   no request is on its way to it, so a request that races the end is answered by the next process.
 
 Front hands admin-page connections (ports 8788 and 8789) and terminal-command connections to the vault
-process unread, as file descriptors. Front keeps every limit's count (`internal/limits`), including the
+process unread, as file descriptors. Until `lnbridge setup` has made a vault, front answers every admin
+connection itself with one fixed page that says how to set Bridge up, and starts no vault process for it.
+Front keeps every limit's count (`internal/limits`), including the
 failed admin sign-ins that the vault process reports and asks about over the link, since a vault process
 forgets everything when it exits. `status`, `revoke-phone` and `backup` need no key and run in the
 terminal command's own process.
@@ -65,7 +67,8 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/front` | the always-on HTTP server: request rules, phone authentication, the sync routes, handover of connections | api.md |
 | `internal/jobs` | front's job records in `/data/jobs/` | unlock.md 9 |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
-| `internal/control` | control socket, its framed protocol, the terminal client, commands in the vault process | operations.md 4 |
+| `internal/control` | control socket, its framed protocol, the terminal client, how a command runs in the vault process | operations.md 4 |
+| `internal/commands` | the terminal commands that need the vault process: `setup` so far | operations.md 4 |
 | `internal/adminweb` | sign-in page, sessions, cookies, CSRF, page shell | api.md 1 |
 | `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
 | `internal/cmd/fakephone` | a Go fake phone for end-to-end tests | |

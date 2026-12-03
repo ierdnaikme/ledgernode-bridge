@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/commands"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -30,7 +31,7 @@ func vaultMain(stderr io.Writer) int {
 	life := vaultproc.NewLife(vaultproc.DefaultLimits(), nil)
 	vault.BeforeRotate = life.BeforeRotate
 	s := vaultproc.NewServer(l, life, version.Bridge, logger)
-	s.Handle(control.KindCommand, control.Handler(life, commands(), logger))
+	s.Handle(control.KindCommand, control.Handler(life, commandsOf(commands.Env{Root: dataRoot(), Life: life}), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)
 	run := vaultproc.NewRunner(vaultproc.SyncConfig{Root: dataRoot(), Banks: banks(), BridgeVersion: version.Bridge, Log: logger})
@@ -46,9 +47,11 @@ func vaultMain(stderr io.Writer) int {
 	return 0
 }
 
-// commands are the terminal commands the vault process runs, by name.
-func commands() map[string]control.Command {
-	m := map[string]control.Command{}
+// commandsOf are the terminal commands the vault process runs, by name.
+func commandsOf(env commands.Env) map[string]control.Command {
+	m := map[string]control.Command{
+		"setup": commands.Setup(env),
+	}
 	addTestCommands(m)
 	return m
 }

@@ -89,6 +89,7 @@ func serveMain(stderr io.Writer) int {
 		Settings: settings,
 		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),
 		Admin:    handOverAdmin(sv, lim),
+		SetUp:    root.HasVault,
 		Log:      logger,
 	}
 	lns, err := f.Listen(listenAddrs())

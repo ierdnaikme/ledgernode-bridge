@@ -3,14 +3,10 @@
 package main
 
 import (
-	"bufio"
-	"context"
 	"io"
-	"net"
 	"net/http"
 	"regexp"
 	"testing"
-	"time"
 )
 
 // portAddr reads the address front logged for a port.
@@ -24,7 +20,7 @@ func portAddr(t *testing.T, log *syncBuffer, port string) string {
 	return m[1]
 }
 
-func TestServeHealthAndAdminWithoutPage(t *testing.T) {
+func TestServeHealth(t *testing.T) {
 	t.Parallel()
 	_, log := startServe(t)
 	addr := portAddr(t, log, "8787")
@@ -48,24 +44,6 @@ func TestServeHealthAndAdminWithoutPage(t *testing.T) {
 		t.Fatal("a vault process ran for the health check")
 	}
 
-	// The vault process has no admin page yet: front answers the connection itself, and the vault
-	// process it started ends.
-	conn, err := new(net.Dialer).DialContext(context.Background(), "tcp", portAddr(t, log, "8788"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-	_, _ = io.WriteString(conn, "GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n")
-	resp, err = http.ReadResponse(bufio.NewReader(conn), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode != 503 {
-		t.Fatalf("admin: %d", resp.StatusCode)
-	}
-	log.waitFor(t, "the vault process ended", 1)
 }
 
 // The limits stand in front of every route: the 31st request a minute from one address is refused.

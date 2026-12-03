@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -500,6 +501,86 @@ func TestAdminConnectionHandedOverUnread(t *testing.T) {
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	if b, _ := io.ReadAll(conn); string(b) != "vault answers" {
 		t.Fatalf("answer %q", b)
+	}
+}
+
+// Before setup, front answers every admin connection itself with the one fixed page, on both admin
+// ports, and closes it; it hands nothing over. Once a vault exists, the next connection is handed over.
+func TestFixedPageBeforeSetup(t *testing.T) {
+	t.Parallel()
+	s := settings(t, Cloudflare)
+	s.AdminLoopback = true
+	var setUp atomic.Bool
+	var handed atomic.Int32
+	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil, nil), SetUp: setUp.Load,
+		Admin: func(_ context.Context, file *os.File, _ Port) error {
+			handed.Add(1)
+			c, err := net.FileConn(file)
+			if err != nil {
+				return err
+			}
+			go func() {
+				defer func() { _ = c.Close() }()
+				_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nvault")
+			}()
+			return nil
+		}}
+	lns, err := f.Listen(Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0", AdminLoopback: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = f.Serve(ctx, lns) }()
+
+	get := func(port Port, request string) (int, string, bool) {
+		conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", f.Addr(port).String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		_, _ = io.WriteString(conn, request)
+		br := bufio.NewReader(conn)
+		resp, err := http.ReadResponse(br, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		// Front closes the connection after its one answer.
+		rest, err := io.ReadAll(br)
+		closed := err == nil && len(rest) == 0
+		return resp.StatusCode, string(body), closed
+	}
+	var first string
+	for _, port := range []Port{AdminPort, AdminLoopbackPort} {
+		for _, req := range []string{
+			"GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n",
+			"POST /ui/signin HTTP/1.1\r\nHost: elsewhere.example\r\nContent-Length: 3\r\n\r\nabc",
+			"GET /anything HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n",
+		} {
+			status, body, closed := get(port, req)
+			if first == "" {
+				first = body
+			}
+			if status != http.StatusServiceUnavailable || body != first || !strings.Contains(body, "lnbridge setup") || !closed {
+				t.Fatalf("port %d before setup: %d %q, closed %v", port, status, body, closed)
+			}
+		}
+	}
+	if handed.Load() != 0 {
+		t.Fatalf("%d connections handed over before setup", handed.Load())
+	}
+	// Control: once a vault exists, the connection goes to the vault process.
+	setUp.Store(true)
+	for _, port := range []Port{AdminPort, AdminLoopbackPort} {
+		if status, body, _ := get(port, "GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n"); status != 200 || body != "vault" {
+			t.Fatalf("port %d after setup: %d %q", port, status, body)
+		}
+	}
+	if handed.Load() != 2 {
+		t.Fatalf("%d connections handed over after setup, want 2", handed.Load())
 	}
 }
 

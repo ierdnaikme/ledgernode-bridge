@@ -53,7 +53,10 @@ type Front struct {
 	Admin    AdminHandover // 8788 and 8789
 	// Unavailable answers an admin connection front could not hand over, and closes it.
 	Unavailable http.Handler
-	Log         *log.Logger
+	// SetUp reports whether a vault exists. Until it does, front answers every admin connection
+	// itself with the fixed setup page, and starts no vault process for it.
+	SetUp func() bool
+	Log   *log.Logger
 
 	mu    sync.Mutex
 	addrs map[Port]net.Addr
@@ -155,6 +158,10 @@ func (f *Front) serveAdmin(ctx context.Context, ln net.Listener, port Port) {
 }
 
 func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
+	if f.SetUp != nil && !f.SetUp() {
+		f.answerSelf(conn, http.HandlerFunc(setupPage))
+		return
+	}
 	tcp, ok := conn.(*net.TCPConn)
 	if !ok {
 		_ = conn.Close()
@@ -210,6 +217,18 @@ func unavailablePage(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusServiceUnavailable)
 	_, _ = w.Write([]byte(body))
 }
+
+// setupPage is front's one fixed page on the admin ports before `lnbridge setup` (spec/operations.md,
+// section 3). It is the same for every request and says only how to set Bridge up.
+func setupPage(w http.ResponseWriter, _ *http.Request) {
+	SetHeaders(w.Header())
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write([]byte(setupBody))
+}
+
+const setupBody = "<!doctype html><title>Bridge</title><p>Bridge is not set up yet. On the machine that runs it, " +
+	"run <code>docker exec -it bridge lnbridge setup</code> in a terminal, then open this page again.</p>\n"
 
 // tooManyPage is front's own answer on an admin port when a limit is reached.
 func tooManyPage(wait time.Duration) http.Handler {
