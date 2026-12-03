@@ -44,7 +44,8 @@ go test -race -tags libsqlite3,fakebank ./...
 
 `scripts/crashcheck.sh` stops every vault operation at every fault point with a kill, an I/O error and
 a full disk, in Docker on Linux. CI runs it nightly; run it yourself after changing how the vault
-writes files.
+writes files. `scripts/test-isolation.sh` checks, in Docker, that front can't read the vault process's
+memory; run it after changing how either process starts.
 
 ## What must never be committed
 
