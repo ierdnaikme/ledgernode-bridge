@@ -468,7 +468,7 @@ type Work struct {
 	kind     Kind
 	name     string
 	started  time.Time
-	deadline time.Time // never moves
+	deadline time.Time // moves only when the owner's settings set an admin session's length
 
 	// Admin sessions only.
 	idle        time.Duration
@@ -499,7 +499,7 @@ func (w *Work) Rename(name string) {
 	w.name = name
 }
 
-// Deadline is the work's hard limit; nothing moves it.
+// Deadline is the work's hard limit. Only SetLimits moves it, as a session begins.
 func (w *Work) Deadline() time.Time { return w.deadline }
 
 // Limits returns an admin session's idle time and its whole length; idle is zero for other work.
@@ -553,6 +553,25 @@ func (w *Work) SetIdle(d time.Duration) {
 		l.poke()
 		l.checkLocked(l.now())
 	}
+}
+
+// SetLimits sets an admin session's idle time and whole length, as the owner chose them; the whole
+// length counts from the session's start. It reports false once the work has ended.
+func (w *Work) SetLimits(idle, total time.Duration) bool {
+	l := w.life
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, ok := l.works[w]; !ok || w.kind != KindAdmin || idle <= 0 || total <= 0 {
+		return false
+	}
+	w.idle = idle
+	w.deadline = w.started.Add(total)
+	if w.pausedUntil.After(w.deadline) {
+		w.pausedUntil = w.deadline
+	}
+	l.poke()
+	l.checkLocked(l.now())
+	return true
 }
 
 // PauseIdle stops an admin session's idle clock until the given time, clipped to the hard limit:

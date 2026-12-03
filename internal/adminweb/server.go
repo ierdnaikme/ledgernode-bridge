@@ -407,7 +407,7 @@ func (s *Server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 	defer wire.Wipe(cred.Secret)
 
 	work.Rename("admin session")
-	sessToken, _, err := s.sessions.create(work, cred.Secret)
+	sessToken, sess, err := s.sessions.create(work, cred.Secret)
 	if err != nil {
 		s.logf("create session: %v", err)
 		front.WriteError(w, api.Unavailable)
@@ -415,8 +415,9 @@ func (s *Server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 		work.End()
 		return
 	}
+	_, total := s.applySessionSettings(sess).limits()
 	clearHostCookie(w, formCSRFCookieName)
-	setHostCookie(w, sessionCookieName, sessToken, int(vaultproc.DefaultLimits().AdminTotal/time.Second))
+	setHostCookie(w, sessionCookieName, sessToken, int(total/time.Second))
 	http.Redirect(w, r, "/ui/", http.StatusSeeOther)
 }
 

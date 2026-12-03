@@ -59,14 +59,16 @@ func TestStatusPageFromAPairedVault(t *testing.T) {
 		t.Errorf("paired, recent request: %q", body)
 	}
 
-	// Revoked from the terminal: shut out, before any open has rotated.
+	// Revoked from the terminal. Signing in opens the vault, which applies the marker and rotates: the
+	// pairing is gone and the epoch moved on.
 	if _, err := markers.RevokePhone(root); err != nil {
 		t.Fatal(err)
 	}
 	srv, _, _ = newTestServerWith(t, root, clk, limits.New(clk.Now), Config{ControlDir: dir})
 	a = signIn(t, srv.Handler(front.AdminPort), testPass)
 	body = a.get("/ui/").Body.String()
-	if !strings.Contains(body, "Shut out") || !strings.Contains(body, phone.RecipientID.String()) || strings.Contains(body, "may be down") {
+	if !strings.Contains(body, "Not paired") || !strings.Contains(body, "epoch 2") || strings.Contains(body, phone.RecipientID.String()) ||
+		!strings.Contains(body, "Rotation owed</dt><dd>No") {
 		t.Errorf("revoked: %q", body)
 	}
 }

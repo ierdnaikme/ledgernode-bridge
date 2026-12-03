@@ -151,6 +151,11 @@ func Setup(ctx context.Context, root vaultfs.Root, passphrase []byte, now time.T
             VALUES ('bank_data', ?, ?, ?)`, bankKey.Seed(), []byte(bankKey.Public().(ed25519.PublicKey)), at); err != nil {
 			return nil, fmt.Errorf("vault: store the bank-data key: %w", err)
 		}
+		// Balances are on in a new installation; the admin page's settings turn them off.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO settings(key, value, updated_at) VALUES (?, '1', ?)`,
+			state.IncludeBalancesKey, at); err != nil {
+			return nil, fmt.Errorf("vault: store the balances setting: %w", err)
+		}
 		g, err := gateFromDB(ctx, tx)
 		if err != nil {
 			return nil, err
@@ -227,10 +232,22 @@ type Session struct {
 // from it. The database must agree with the gate on the installation, the epoch and the passphrase
 // slot's Argon2id parameters. A device credential whose pairing has a marker opens nothing.
 func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time) (*Session, error) {
+	return openLocked(ctx, ctx, root, cred, now)
+}
+
+// OpenWithin is Open that waits at most wait for the vault's lock, and then fails with ErrBusy: an
+// admin page doesn't wait out a running sync.
+func OpenWithin(ctx context.Context, wait time.Duration, root vaultfs.Root, cred Credential, now time.Time) (*Session, error) {
+	lockCtx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	return openLocked(ctx, lockCtx, root, cred, now)
+}
+
+func openLocked(ctx, lockCtx context.Context, root vaultfs.Root, cred Credential, now time.Time) (*Session, error) {
 	if !root.HasVault() {
 		return nil, vaultfs.ErrNoVault
 	}
-	lock, err := acquireLock(ctx, root)
+	lock, err := acquireLock(lockCtx, root)
 	if err != nil {
 		return nil, err
 	}

@@ -103,7 +103,8 @@ func serveStyle(w http.ResponseWriter, r *http.Request) {
 func (s *Server) registerPages() {
 	s.mux.HandleFunc("GET "+styleSheetPath, serveStyle)
 	built := map[string]http.HandlerFunc{
-		"status": s.statusPage,
+		"status":   s.statusPage,
+		"settings": s.settingsGet,
 	}
 	for _, sec := range sections {
 		if sec.Path == "/ui/" {
@@ -115,6 +116,7 @@ func (s *Server) registerPages() {
 		}
 		s.Register("GET "+sec.Path, h)
 	}
+	s.Register("POST /ui/settings", http.HandlerFunc(s.settingsPost))
 }
 
 func emptyPage(sec section) http.HandlerFunc {

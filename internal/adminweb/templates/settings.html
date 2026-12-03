@@ -1,0 +1,27 @@
+{{define "page-settings"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+<form method="post" action="/ui/settings" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+  <div class="card-body">
+    <h2>Admin session</h2>
+    <div class="field">
+      <label for="idle-minutes">Close after this many idle minutes</label>
+      <input id="idle-minutes" name="idle_minutes" type="number" inputmode="numeric" min="{{.MinIdle}}" max="{{.MaxTotal}}" value="{{.IdleMinutes}}" required>
+      <p class="hint">At least {{.MinIdle}}. While a bank's page is open the idle clock stops.</p>
+    </div>
+    <div class="field">
+      <label for="total-minutes">Close after this many minutes in all</label>
+      <input id="total-minutes" name="total_minutes" type="number" inputmode="numeric" min="{{.MinTotal}}" max="{{.MaxTotal}}" value="{{.TotalMinutes}}" required>
+      <p class="hint">Between {{.MinTotal}} and {{.MaxTotal}}. Your phone's syncs join an open session.</p>
+    </div>
+    <h2>What the phone receives</h2>
+    <div class="field">
+      <label><input type="checkbox" name="balances"{{if .Balances}} checked{{end}}> Send each account's balance with its transactions</label>
+      <p class="hint">Bridge then asks the bank for the balance after each fetch. The app reads files with or without balances.</p>
+    </div>
+  </div>
+  <div class="card-foot"><button type="submit">Save</button></div>
+</form>
+{{end}}
+{{template "shell-close" .}}{{end}}

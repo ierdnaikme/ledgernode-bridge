@@ -47,13 +47,28 @@ type Session struct {
 
 	digest     [sha256.Size]byte
 	csrfDigest [sha256.Size]byte
-	cred       []byte // derived passphrase credential, wiped when the session ends
+
+	mu   sync.Mutex
+	cred []byte // derived passphrase credential, wiped when the session ends
 }
 
 // Wipe erases the session's derived credential.
 func (s *Session) Wipe() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	wire.Wipe(s.cred)
 	s.cred = nil
+}
+
+// credential returns a copy of the session's derived passphrase credential, which opens the vault
+// without running Argon2id again, or false once the session has ended. The caller wipes the copy.
+func (s *Session) credential() ([]byte, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cred == nil {
+		return nil, false
+	}
+	return append([]byte(nil), s.cred...), true
 }
 
 // sessionStore holds live admin sessions in vault-process memory only. Process exit erases every
