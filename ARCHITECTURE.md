@@ -26,8 +26,10 @@ request to it over the link, and knows only whether a pairing is open, so it rea
 none is.
 Front keeps every limit's count (`internal/limits`), including the
 failed admin sign-ins that the vault process reports and asks about over the link, since a vault process
-forgets everything when it exits. `status`, `revoke-phone` and `backup` need no key and run in the
-terminal command's own process.
+forgets everything when it exits. Front also records the last ingress request time per port (`8787`, `8788`)
+and serves it read-only on `status.sock` in the control directory. `status`, `revoke-phone`, `backup` and
+`healthcheck` need no key and run in the terminal command's own process; `backup` coordinates with an open
+vault through an exclusive `flock` on `/data/vault/.lock`.
 
 Every other subcommand of `lnbridge` is a terminal command that talks to the running container through a
 control socket.
@@ -70,12 +72,12 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/front` | the always-on HTTP server: request rules, phone authentication, the sync routes, handover of connections | api.md |
 | `internal/jobs` | front's job records in `/data/jobs/` | unlock.md 9 |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
-| `internal/control` | control socket, its framed protocol, the terminal client, how a command runs in the vault process | operations.md 4 |
-| `internal/commands` | the terminal commands that need the vault process: `setup` and `pair` so far | operations.md 4 |
+| `internal/control` | control socket, status socket (`status.sock`), framed terminal protocol, how a command runs in the vault process | operations.md 4, 6 |
+| `internal/commands` | terminal commands in the vault process: `setup`, `pair`, `rotate`, `recovery-code`, `reset-passphrase`, `rollback`, `accept-copy`, `reset` | operations.md 4 |
 | `internal/pairing` | the vault process's pairing window: the secret, the request's checks, the hand-off to `pair` | pairing.md 1, 5 |
-| `internal/adminweb` | sign-in page, sessions, cookies, CSRF, page shell | api.md 1 |
+| `internal/adminweb` | admin sign-in page, `__Host-` sessions, bound CSRF, `Origin` checks, authenticated page registration | api.md 1, 6 |
 | `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
-| `internal/cmd/fakephone` | a Go fake phone for end-to-end tests | |
+| `internal/cmd/fakephone` | a Go fake phone and soak driver for end-to-end tests | |
 | `internal/ptytest` | pseudo-terminals for tests that type at a command as a person would | |
 | `internal/gatetest`, `internal/phonetest` | an installation on disk with a paired phone, and a fake phone built on `internal/specvec`, for tests | |
 | `internal/cmd/crashcheck` | kill, I/O-error, full-disk and power-cut harness | storage.md 8 |
