@@ -38,8 +38,7 @@ func health(w http.ResponseWriter, _ *http.Request) {
 
 type clientKey struct{}
 
-// Client returns the client key front found for a request on the phone port: "" for GET /healthz
-// without an address.
+// Client returns the client key front found for a request on the phone port.
 func Client(r *http.Request) string {
 	k, _ := r.Context().Value(clientKey{}).(string)
 	return k
@@ -63,14 +62,11 @@ func PhoneHandler(s Settings, routes []Route, gate Gatekeeper) http.Handler {
 			WriteError(w, api.InvalidRequest)
 			return
 		}
+		// Every request, the health check included, carries exactly one client address.
 		client, err := ClientKey(s, PhonePort, r.Header)
 		if err != nil {
-			// The health check may come from inside the container, past no ingress.
-			if r.Method != http.MethodGet || path != "/healthz" {
-				WriteError(w, api.InvalidRequest)
-				return
-			}
-			client = ""
+			WriteError(w, api.InvalidRequest)
+			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), clientKey{}, client))
 		if gate != nil && !gate(w, r, client) {

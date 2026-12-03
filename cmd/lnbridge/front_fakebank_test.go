@@ -33,6 +33,7 @@ func TestServeHealthAndAdminWithoutPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Host = "localhost"
+	req.Header.Set("X-Forwarded-For", "192.0.2.1")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

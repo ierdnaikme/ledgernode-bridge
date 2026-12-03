@@ -139,12 +139,12 @@ func TestHostPerPort(t *testing.T) {
 		"bridge-admin.example.com", "localhost", "127.0.0.1", "evil.example.com", ""} {
 		expectError(t, serve(h, request("GET", host, "/v1/outbox", nil, xff, "192.0.2.1")), api.ForbiddenHost)
 	}
-	// localhost only for the health check, without an address.
-	if w := serve(h, request("GET", "localhost", "/healthz", nil)); w.Code != 200 || w.Body.String() != `{"status":"ok"}` {
+	// localhost only for the health check.
+	if w := serve(h, request("GET", "localhost", "/healthz", nil, xff, "192.0.2.1")); w.Code != 200 || w.Body.String() != `{"status":"ok"}` {
 		t.Fatalf("localhost health: %d %q", w.Code, w.Body.String())
 	}
-	expectError(t, serve(h, request("GET", "localhost:8787", "/healthz", nil)), api.ForbiddenHost)
-	expectError(t, serve(h, request("POST", "localhost", "/healthz", nil)), api.ForbiddenHost)
+	expectError(t, serve(h, request("GET", "localhost:8787", "/healthz", nil, xff, "192.0.2.1")), api.ForbiddenHost)
+	expectError(t, serve(h, request("POST", "localhost", "/healthz", nil, xff, "192.0.2.1")), api.ForbiddenHost)
 
 	if !HostAllowed(s, AdminPort, "bridge-admin.example.com", "GET", "/ui/") ||
 		HostAllowed(s, AdminPort, "bridge-admin.example.com:8788", "GET", "/ui/") ||
@@ -291,11 +291,10 @@ func TestPhoneRoutesAndErrors(t *testing.T) {
 			}
 		}
 	}
-	// A request without its client address is refused; only the health check goes without.
+	// A request without its client address is refused, the health check included.
 	expectError(t, serve(h, request("GET", "bridge.example.com", "/v1/outbox", nil)), api.InvalidRequest)
-	if w := serve(h, request("GET", "bridge.example.com", "/healthz", nil)); w.Code != 200 {
-		t.Fatalf("health without address: %d", w.Code)
-	}
+	expectError(t, serve(h, request("GET", "bridge.example.com", "/healthz", nil)), api.InvalidRequest)
+	expectError(t, serve(h, request("GET", "localhost", "/healthz", nil)), api.InvalidRequest)
 	// A route not built yet answers 503.
 	expectError(t, serve(PhoneHandler(s, Routes(), nil), request("GET", "bridge.example.com", "/v1/outbox", nil, "CF-Connecting-IP", "192.0.2.1")), api.Unavailable)
 }
@@ -321,7 +320,7 @@ func TestDuplicateHeaders(t *testing.T) {
 			t.Fatalf("%q: %d", raw, status)
 		}
 	}
-	if status := rawStatus(t, f.Addr(PhonePort), "GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n"); status != 200 {
+	if status := rawStatus(t, f.Addr(PhonePort), "GET /healthz HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-For: 192.0.2.1\r\n\r\n"); status != 200 {
 		t.Fatalf("control: %d", status)
 	}
 }
