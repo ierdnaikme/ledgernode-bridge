@@ -83,6 +83,8 @@ func run(args []string) int {
 		err = cmdDownloadStream(cfg, rest[1:])
 	case "job":
 		err = cmdJob(cfg, rest[1:])
+	case "soak":
+		err = cmdSoak(cfg, rest[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", rest[0])
 		return 2
