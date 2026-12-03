@@ -8,7 +8,9 @@
 # this checkout, which must be at the image's revision, and compares it with the image's.
 #
 # While the image is private, set REGISTRY_USERNAME and REGISTRY_PASSWORD (for example
-# REGISTRY_PASSWORD="$(gh auth token)"); cosign does not always find Docker's stored login.
+# REGISTRY_PASSWORD="$(gh auth token)"). cosign gets them as flags, and Docker's registry reads get
+# them through a temporary Docker configuration that is removed on exit; your own Docker login is
+# neither needed nor changed.
 set -euo pipefail
 
 root_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -87,14 +89,60 @@ require_command cosign
 require_command docker
 require_command jq
 
+temporary=()
+cleanup_steps=()
+cleanup() {
+  local step
+  for step in ${cleanup_steps[@]+"${cleanup_steps[@]}"}; do
+    eval "${step}" >/dev/null 2>&1 || true
+  done
+  if ((${#temporary[@]} > 0)); then
+    rm -rf "${temporary[@]}"
+  fi
+}
+trap cleanup EXIT
+
 registry_login=()
+registry_config=""
 if [[ -n "${REGISTRY_USERNAME:-}" || -n "${REGISTRY_PASSWORD:-}" ]]; then
   registry_login=(--registry-username "${REGISTRY_USERNAME:?set REGISTRY_USERNAME too}"
     --registry-password "${REGISTRY_PASSWORD:?set REGISTRY_PASSWORD too}")
+  # A copy of the Docker configuration with this login in it: the same plugins, builders and
+  # context, so buildx still runs, and no credential helper.
+  docker_config="${DOCKER_CONFIG:-${HOME}/.docker}"
+  registry_config="$(mktemp -d "${TMPDIR:-/tmp}/lnbridge-verify-config.XXXXXX")"
+  temporary+=("${registry_config}")
+  for entry in cli-plugins contexts buildx; do
+    if [[ -e "${docker_config}/${entry}" ]]; then
+      ln -s "${docker_config}/${entry}" "${registry_config}/${entry}"
+    fi
+  done
+  (
+    umask 077
+    jq -n \
+      --arg registry "${expected_image%%/*}" \
+      --arg auth "$(printf '%s:%s' "${REGISTRY_USERNAME}" "${REGISTRY_PASSWORD}" | base64 | tr -d '\n')" \
+      --argjson user "$(cat "${docker_config}/config.json" 2>/dev/null || echo '{}')" '
+        {auths: {($registry): {auth: $auth}}} +
+        ($user | {currentContext, cliPluginsExtraDirs} | with_entries(select(.value != null)))
+      ' >"${registry_config}/config.json"
+  )
 fi
+
+# registry_docker runs docker with the temporary login, when there is one.
+registry_docker() {
+  if [[ -n "${registry_config}" ]]; then
+    DOCKER_CONFIG="${registry_config}" docker "$@"
+  else
+    docker "$@"
+  fi
+}
 
 if ! cosign verify "${cosign_trust[@]}" ${registry_login[@]+"${registry_login[@]}"} "${image}" >/dev/null; then
   echo "FAIL signature: the image is not signed by the release workflow of ${expected_source}" >&2
+  if ((${#registry_login[@]} == 0)); then
+    echo "(or the registry refused to show it: for a private package set REGISTRY_USERNAME and REGISTRY_PASSWORD)" >&2
+  fi
   exit 1
 fi
 echo "PASS signature: signed by the release workflow"
@@ -156,7 +204,7 @@ if ! native_sbom_summary="$(
 fi
 echo "PASS native SBOM: ${native_sbom_summary}"
 
-index_json="$(docker buildx imagetools inspect "${image}" --raw)"
+index_json="$(registry_docker buildx imagetools inspect "${image}" --raw)"
 if ! platform_summary="$(
   jq -er '
     [
@@ -176,7 +224,7 @@ if ! platform_summary="$(
 fi
 echo "PASS platforms: ${platform_summary}"
 
-provenance_json="$(docker buildx imagetools inspect "${image}" --format '{{json .Provenance}}')"
+provenance_json="$(registry_docker buildx imagetools inspect "${image}" --format '{{json .Provenance}}')"
 if ! provenance_summary="$(
   jq -er \
     --arg build_type "${build_type}" \
@@ -213,7 +261,7 @@ fi
 echo "PASS provenance:"
 printf '%s\n' "${provenance_summary}"
 
-sbom_json="$(docker buildx imagetools inspect "${image}" --format '{{json .SBOM}}')"
+sbom_json="$(registry_docker buildx imagetools inspect "${image}" --format '{{json .SBOM}}')"
 if ! sbom_summary="$(
   jq -er '
     [
@@ -253,20 +301,13 @@ case "${platform}" in
 esac
 
 work_directory="$(mktemp -d "${TMPDIR:-/tmp}/lnbridge-verify.XXXXXX")"
+temporary+=("${work_directory}")
 local_image="lnbridge:verify-rebuild-$$"
-containers=()
-cleanup() {
-  if ((${#containers[@]} > 0)); then
-    docker rm -f "${containers[@]}" >/dev/null 2>&1 || true
-  fi
-  docker image rm "${local_image}" >/dev/null 2>&1 || true
-  rm -rf "${work_directory}"
-}
-trap cleanup EXIT
+cleanup_steps+=("docker image rm ${local_image}")
 
 # Docker keeps a pulled image under its name and digest, without the tag.
 pulled="${expected_image}@${image##*@}"
-docker pull --platform "${platform}" "${pulled}" >/dev/null
+registry_docker pull --platform "${platform}" "${pulled}" >/dev/null
 label() {
   docker image inspect --format "{{index .Config.Labels \"org.opencontainers.image.$1\"}}" "${pulled}"
 }
@@ -307,7 +348,7 @@ docker buildx build \
 copy_binary() {
   local container
   container="$(docker create --platform "${platform}" "$1")"
-  containers+=("${container}")
+  cleanup_steps+=("docker rm -f ${container}")
   docker cp "${container}:/usr/local/bin/lnbridge" "$2"
   # The image installs it with mode 0111, and docker cp keeps the mode.
   chmod u+r "$2"
