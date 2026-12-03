@@ -1,5 +1,6 @@
 services:
   bridge:
+    image: lnbridge:test
     build:
       context: ..
       dockerfile: Dockerfile
@@ -34,6 +35,7 @@ services:
       - test-net
 
   fakephone:
+    image: lnbridge-fakephone:test
     build:
       context: ..
       dockerfile: deploy/Dockerfile.fakephone

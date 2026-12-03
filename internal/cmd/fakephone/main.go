@@ -81,6 +81,8 @@ func run(args []string) int {
 		err = cmdAck(cfg, rest[1:])
 	case "download-stream":
 		err = cmdDownloadStream(cfg, rest[1:])
+	case "job":
+		err = cmdJob(cfg, rest[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", rest[0])
 		return 2
@@ -393,8 +395,8 @@ func cmdManifest(cfg config) error {
 
 type exportPayload struct {
 	Accounts []struct {
-		AccountKey string `json:"account_key"`
-		Name       string `json:"name"`
+		SourceAccountKey string `json:"source_account_key"`
+		Name             string `json:"name"`
 	} `json:"accounts"`
 	Transactions []json.RawMessage `json:"transactions"`
 }
@@ -402,9 +404,9 @@ type exportPayload struct {
 func cmdImport(cfg config, args []string) error {
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	var cutAt int64
-	var rejectEmptyName bool
+	var rejectFirstAccount bool
 	fs.Int64Var(&cutAt, "cut-at", 0, "if > 0, cut each download after N bytes and resume with Range")
-	fs.BoolVar(&rejectEmptyName, "on-empty-name-reject", false, "reject a batch containing an account with an empty name")
+	fs.BoolVar(&rejectFirstAccount, "reject-first-account", false, "reject the batch naming its first account")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -463,25 +465,18 @@ func cmdImport(cfg config, args []string) error {
 		if err := json.Unmarshal(opened.Plaintext, &payload); err != nil {
 			return fmt.Errorf("parse payload batch %d: %w", b.Number, err)
 		}
-		if rejectEmptyName {
-			var emptyAccounts []string
-			for _, a := range payload.Accounts {
-				if strings.TrimSpace(a.Name) == "" {
-					emptyAccounts = append(emptyAccounts, a.AccountKey)
-				}
+		if rejectFirstAccount && len(payload.Accounts) > 0 {
+			namedAccounts := []string{payload.Accounts[0].SourceAccountKey}
+			if _, err := sendReject(cfg, &st, m.DeliveryID, b.ExportID, b.Number, "empty_account_name", namedAccounts, []string{}); err != nil {
+				return err
 			}
-			if len(emptyAccounts) > 0 {
-				if _, err := sendReject(cfg, &st, m.DeliveryID, b.ExportID, b.Number, "empty_account_name", emptyAccounts, nil); err != nil {
-					return err
-				}
-				st.Outbox.DeliveryID = m.DeliveryID
-				st.Outbox.Rejected = b.Number
-				if err := saveState(cfg.statePath, st); err != nil {
-					return err
-				}
-				rejected++
-				break
+			st.Outbox.DeliveryID = m.DeliveryID
+			st.Outbox.Rejected = b.Number
+			if err := saveState(cfg.statePath, st); err != nil {
+				return err
 			}
+			rejected++
+			break
 		}
 		totalAccounts += len(payload.Accounts)
 		totalTx += len(payload.Transactions)
@@ -687,6 +682,46 @@ func cmdDownloadStream(cfg config, args []string) error {
 		"total_read":     n1 + len(rest),
 		"truncated":      int64(n1+len(rest)) < resp.ContentLength || err1 != nil || err2 != nil,
 	})
+}
+
+func cmdJob(cfg config, args []string) error {
+	fs := flag.NewFlagSet("job", flag.ContinueOnError)
+	var jobID string
+	var wait bool
+	fs.StringVar(&jobID, "id", "", "job UUID")
+	fs.BoolVar(&wait, "wait", true, "poll until terminal state")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if jobID == "" {
+		return errors.New("missing --id")
+	}
+	st, err := loadState(cfg.statePath)
+	if err != nil {
+		return err
+	}
+	deadline := time.Now().Add(time.Minute)
+	for {
+		status, _, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
+			"Authorization": "Bearer " + st.Token,
+		})
+		if err != nil {
+			return err
+		}
+		if status != http.StatusOK {
+			return writeJSON(map[string]any{"http_status": status, "error": string(pollBody)})
+		}
+		var job map[string]any
+		if err := json.Unmarshal(pollBody, &job); err != nil {
+			return err
+		}
+		stateStr, _ := job["state"].(string)
+		if !wait || (stateStr != "queued" && stateStr != "running") || time.Now().After(deadline) {
+			job["http_status"] = status
+			return writeJSON(job)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func writeJSON(v any) error {
