@@ -1,17 +1,35 @@
 #!/usr/bin/env bash
-# Checks the caddy profile's configuration as Caddy itself reads it: deploy/caddy/Caddyfile is
-# adapted to JSON by the pinned image, and the JSON must turn the admin API off, keep no access log,
-# delete the request from the default log, and offer no HTTP/3. A copy without the log filter must
-# fail the same check, so the check can fail.
+# Checks the ingress side of deploy/ with Docker, each check with a control that must fail:
+#   1. Caddy's reading of deploy/caddy/Caddyfile: admin API off, no access log, the request deleted
+#      from the default log, no HTTP/3. Control: the file without its log filter.
+#   2. The SSH-tunnel override: the host's 127.0.0.1:8788 reaches the sign-in page as localhost:8788,
+#      and a request from the ingress with that name is refused on 8788. Control: on 8789 it isn't.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
 
 caddy_image="$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' deploy/compose.yaml)"
 [[ -n "${caddy_image}" ]] || { echo "test-ingress: no caddy image in deploy/compose.yaml" >&2; exit 1; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/lnbridge-ingress.XXXXXX")"
-trap 'rm -rf "${work}"' EXIT
+project="lnbridge-ingress-$$"
+compose=(docker compose -p "${project}" --env-file "${work}/test.env" -f deploy/compose.yaml
+  -f deploy/compose.test-ingress.yaml -f deploy/compose.loopback.yaml)
+cleanup() {
+  if [[ -f "${work}/test.env" ]]; then
+    "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+  fi
+  rm -rf "${work}"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "test-ingress: $*" >&2
+  exit 1
+}
+
+# --- 1. The Caddyfile as Caddy reads it -------------------------------------------------------
 
 # adapt <Caddyfile>: prints Caddy's JSON for the file, with the example names.
 adapt() {
@@ -57,24 +75,69 @@ if bad:
 echo "Adapting deploy/caddy/Caddyfile with ${caddy_image}..."
 adapt "${PWD}/deploy/caddy/Caddyfile" > "${work}/real.json"
 if ! reasons="$(check < "${work}/real.json")"; then
-  echo "test-ingress: the Caddyfile breaks a rule:" >&2
-  echo "${reasons}" >&2
-  exit 1
+  fail "the Caddyfile breaks a rule:"$'\n'"${reasons}"
 fi
 echo "Caddyfile: ok"
 
 # Control: the same file without its log block keeps the request in Caddy's log.
-python3 - "${PWD}/deploy/caddy/Caddyfile" > "${work}/plain.Caddyfile" <<'PY'
+python3 -c '
 import re, sys
 text = open(sys.argv[1]).read()
 print(re.sub(r"\n\tlog default \{.*?\n\t\}\n", "\n", text, flags=re.S), end="")
-PY
-grep -q 'request delete' "${work}/plain.Caddyfile" && { echo "test-ingress: the control still has the filter" >&2; exit 1; }
+' "${PWD}/deploy/caddy/Caddyfile" > "${work}/plain.Caddyfile"
+if grep -q 'request delete' "${work}/plain.Caddyfile"; then
+  fail "the control still has the filter"
+fi
 adapt "${work}/plain.Caddyfile" > "${work}/plain.json"
 if check < "${work}/plain.json" >/dev/null; then
-  echo "test-ingress: the control without the filter passed the check" >&2
-  exit 1
+  fail "the control without the filter passed the check"
 fi
 echo "Control without the filter: refused"
+
+# --- The caddy profile, running ----------------------------------------------------------------
+
+# The test Caddyfile is the real one with Caddy's own CA instead of a public one.
+mkdir -p "${work}/caddy"
+sed 's/^\tadmin off$/\tadmin off\n\tlocal_certs\n\tskip_install_trust/' deploy/caddy/Caddyfile > "${work}/caddy/Caddyfile"
+grep -q $'^\tlocal_certs$' "${work}/caddy/Caddyfile" || fail "no local_certs in the test Caddyfile"
+# Its own settings: a .env in deploy/ must never reach a test.
+printf '%s\n' COMPOSE_PROFILES=caddy LNB_PROFILE=caddy LNB_PHONE_HOST=bridge.example.com \
+  LNB_ADMIN_HOST=bridge-admin.example.com "LNB_TEST_CADDY_DIR=${work}/caddy" > "${work}/test.env"
+
+echo "Building the test image..."
+"${compose[@]}" build --quiet bridge
+"${compose[@]}" up -d >/dev/null 2>&1
+for _ in {1..30}; do
+  "${compose[@]}" exec -T bridge /usr/local/bin/lnbridge healthcheck >/dev/null 2>&1 && break
+  sleep 1
+done
+"${compose[@]}" exec -T bridge /usr/local/bin/lnbridge healthcheck
+PTY_SCRIPT=$'confirm you saved it: \t__ECHO_PASSPHRASE__' \
+  python3 scripts/pty-exec.py "${compose[@]}" exec -it bridge /usr/local/bin/lnbridge setup >/dev/null
+
+# status_of <wget arguments...>: the HTTP status a request from the Caddy container gets.
+status_of() {
+  # wget fails on an error status, which is the answer here.
+  { "${compose[@]}" exec -T caddy wget -S -O /dev/null "$@" 2>&1 || true; } |
+    sed -n 's/^ *HTTP\/1\.1 \([0-9]*\).*/\1/p' | tail -n 1
+}
+
+# --- 2. The SSH-tunnel override ----------------------------------------------------------------
+
+# From the host, through the published port.
+body="$(curl -fsS -H 'Host: localhost:8788' http://127.0.0.1:8788/ui/login)"
+[[ "${body}" == *'type="password"'* ]] || fail "127.0.0.1:8788 did not reach the sign-in page"
+echo "Host's 127.0.0.1:8788 as localhost:8788: sign-in page"
+
+# From the ingress's container, which could forward any name to 8788 (Tailscale Serve does).
+got="$(status_of --header 'Host: localhost:8788' --header 'X-Forwarded-For: 203.0.113.7' http://bridge:8788/ui/login)"
+[[ "${got}" == 403 ]] || fail "localhost:8788 on 8788 answered ${got:-nothing}, want 403"
+echo "Ingress to 8788 as localhost:8788: refused"
+got="$(status_of --header 'Host: localhost:8788' http://bridge:8789/ui/login)"
+[[ "${got}" == 200 ]] || fail "control: localhost:8788 on 8789 answered ${got:-nothing}, want 200"
+echo "Control, the same on 8789: accepted"
+got="$(status_of --header 'Host: bridge-admin.example.com' --header 'X-Forwarded-For: 203.0.113.7' http://bridge:8788/ui/login)"
+[[ "${got}" == 200 ]] || fail "control: the admin name on 8788 answered ${got:-nothing}, want 200"
+echo "Control, the admin name on 8788: accepted"
 
 echo "test-ingress: ok"

@@ -189,7 +189,7 @@ func TestEnvExampleListsEveryVariable(t *testing.T) {
 	}
 	ref := regexp.MustCompile(`\$\{([A-Z_][A-Z0-9_]*)`)
 	for _, f := range files {
-		if !strings.HasPrefix(f.Name(), "compose.") || !strings.HasSuffix(f.Name(), ".yaml") || f.Name() == "compose.test.yaml" {
+		if !strings.HasPrefix(f.Name(), "compose.") || !strings.HasSuffix(f.Name(), ".yaml") || strings.HasPrefix(f.Name(), "compose.test") {
 			continue
 		}
 		b, err := os.ReadFile(f.Name())
@@ -527,6 +527,55 @@ func TestCaddyProfileRefuses(t *testing.T) {
 			c := load(t, "compose.yaml")
 			f := change(c, readText(t, "caddy/Caddyfile"))
 			if len(caddyRules(c, f)) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// loopbackRules lists every rule the SSH-tunnel override breaks: it only turns 8789 on and
+// publishes it on the host's loopback as 8788.
+func loopbackRules(c tree) []string {
+	var bad []string
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	if len(c) != 1 || len(mapping(c["services"])) != 1 {
+		fail("the override changes the core and nothing else")
+	}
+	s := service(c, "bridge")
+	if len(s) != 2 {
+		fail("the override sets the environment and the port, nothing else")
+	}
+	if env := mapping(s["environment"]); len(env) != 1 || env["LNB_ADMIN_LOOPBACK"] != "1" {
+		fail("the override sets LNB_ADMIN_LOOPBACK=1 and nothing else")
+	}
+	if v := list(s["ports"]); !slices.Equal(v, []string{"127.0.0.1:8788:8789"}) {
+		fail("the override publishes 8789 as 127.0.0.1:8788 only, not %v", v)
+	}
+	return bad
+}
+
+func TestLoopbackOverride(t *testing.T) {
+	t.Parallel()
+	if bad := loopbackRules(load(t, "compose.loopback.yaml")); len(bad) > 0 {
+		t.Fatalf("compose.loopback.yaml breaks:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestLoopbackOverrideRefuses(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(c tree){
+		"every address":      func(c tree) { service(c, "bridge")["ports"] = []any{"8788:8789"} },
+		"the ingress's port": func(c tree) { service(c, "bridge")["ports"] = []any{"127.0.0.1:8788:8788"} },
+		"the phone port":     func(c tree) { service(c, "bridge")["ports"] = []any{"127.0.0.1:8788:8789", "127.0.0.1:8787:8787"} },
+		"no listener":        func(c tree) { mapping(service(c, "bridge")["environment"])["LNB_ADMIN_LOOPBACK"] = "0" },
+		"another service":    func(c tree) { mapping(c["services"])["caddy"] = tree{"ports": []any{"8080:80"}} },
+		"another setting":    func(c tree) { service(c, "bridge")["network_mode"] = "host" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := load(t, "compose.loopback.yaml")
+			change(c)
+			if len(loopbackRules(c)) == 0 {
 				t.Fatal("accepted")
 			}
 		})

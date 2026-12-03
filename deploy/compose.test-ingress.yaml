@@ -1,0 +1,49 @@
+# Test only, on top of compose.yaml: the test build, Caddy with its own local CA and no host port,
+# and an "outside" network where the fake phone reaches Caddy by the two example names and can't
+# reach the core. Used by scripts/test-ingress.sh and `scripts/e2e.sh --profile caddy`.
+services:
+  bridge:
+    image: lnbridge:test
+    build:
+      args:
+        BUILD_TAGS: libsqlite3,fakebank
+    # Project-named, so a test never takes the name of a real installation on the same host.
+    container_name: !reset null
+    environment:
+      LNB_TEST_ARGON2_KIB: "8192"
+      LNB_TEST_SCENARIO: ${LNB_TEST_SCENARIO:-small}
+      LNB_TEST_SLOW_FILE: ${LNB_TEST_SLOW_FILE:-}
+
+  caddy:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - caddy-data:/data
+      - caddy-config:/config
+      - ${LNB_TEST_CADDY_DIR:?the directory holding the test Caddyfile}:/etc/caddy:ro
+    networks:
+      core: {}
+      outside:
+        aliases:
+          - bridge.example.com
+          - bridge-admin.example.com
+
+  fakephone:
+    image: lnbridge-fakephone:test
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.fakephone
+    pull_policy: never
+    profiles:
+      - tools
+    volumes:
+      - phone:/state
+    networks:
+      - outside
+
+networks:
+  outside:
+    internal: true
+
+volumes:
+  phone:

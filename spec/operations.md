@@ -35,7 +35,8 @@ memory limit and memory-plus-swap limit are equal. Images are pinned by digest a
 | `LNB_PROFILE` | `cloudflare` | the same, for Bridge: it decides which client-address header is read |
 | `LNB_PHONE_HOST` | `bridge.example.com` | the phone API's name, without a port: the origin in the pairing QR. The phone API is always on 443 |
 | `LNB_ADMIN_HOST` | `bridge-admin.example.com` | the admin page's name, with `:8443` in `tailscale` |
-| `LNB_ADMIN_LOOPBACK` | `0` | `1` makes the core listen on 8789 and publishes it as `127.0.0.1:8788`, in `caddy` and `cloudflare` |
+| `COMPOSE_FILE` | `compose.yaml:compose.loopback.yaml` | adds the SSH-tunnel port, in `caddy` and `cloudflare`: the override sets `LNB_ADMIN_LOOPBACK` and publishes 8789 |
+| `LNB_ADMIN_LOOPBACK` | `0` | set by `compose.loopback.yaml`, not in `.env`: `1` makes the core listen on 8789, published as `127.0.0.1:8788` |
 | `TS_AUTHKEY` | | `tailscale` only |
 | `TUNNEL_TOKEN` | | `cloudflare` only |
 | `LNB_ACCESS_CONFIRMED` | `1` | `cloudflare` only: `1` says Cloudflare Access stands in front of `LNB_ADMIN_HOST`. Until it is set, `status` and the status page warn. Other profiles ignore it |
