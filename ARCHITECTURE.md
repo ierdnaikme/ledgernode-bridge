@@ -24,6 +24,10 @@ connection itself with one fixed page that says how to set Bridge up, and starts
 The pairing secret lives only in the vault process that runs `lnbridge pair`: front passes each pairing
 request to it over the link, and knows only whether a pairing is open, so it reads no pairing body while
 none is.
+The bank callbacks arrive on 8787: front answers the browser at once with one constant page and passes
+the state and code to the vault process over the link, without starting one, and logs neither. Only a
+running vault process whose open admin session started the authorization holds the state; it finishes
+the provider's side in the background.
 Front keeps every limit's count (`internal/limits`), including the
 failed admin sign-ins that the vault process reports and asks about over the link, since a vault process
 forgets everything when it exits. Front also records the last ingress request time per port (`8787`, `8788`)
@@ -64,18 +68,21 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/markers` | revoke markers and `revoke-phone` | storage.md 4 |
 | `internal/state` | schema and migrations | storage.md, outbox.md |
 | `internal/vault` | setup, the open sequence, rotation, slot changes, accept-copy, rollback | storage.md 3, 5, 7 |
-| `internal/banking`, `fetch`, `export`, `eb`, `gocardless` | bank libraries | |
+| `internal/banking`, `fetch`, `export`, `eb`, `gocardless` | bank libraries: connections, fetch, the two providers' clients; the Enable Banking key is made in the vault | |
+| `internal/providers` | the providers' services built on an open vault's database, for the admin page and a sync | |
 | `internal/fakebank` | a fake transaction source for tests (build tag `fakebank`) | |
+| `internal/ebfake`, `internal/gcfake` | local fakes of Enable Banking's and GoCardless's APIs, for tests; no test calls a real provider | |
 | `internal/outbox` | deliveries: cut, context rows, files, manifest, statements, rejects, repair | outbox.md |
-| `internal/link` | front and vault process messages, file-descriptor passing | |
+| `internal/link` | front and vault process messages, file-descriptor passing, the bank callback message | api.md 7 |
 | `internal/vaultproc` | the vault process's life: waiting, work, joining, exit; its message loop, and front's supervisor of it | operations.md 3 |
-| `internal/front` | the always-on HTTP server: request rules, phone authentication, the sync routes, handover of connections | api.md |
+| `internal/front` | the always-on HTTP server: request rules, phone authentication, the sync routes, the bank callbacks' constant page, handover of connections | api.md |
 | `internal/jobs` | front's job records in `/data/jobs/` | unlock.md 9 |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
 | `internal/control` | control socket, status socket (`status.sock`), framed terminal protocol, how a command runs in the vault process | operations.md 4, 6 |
-| `internal/commands` | terminal commands in the vault process: `setup`, `pair`, `rotate`, `recovery-code`, `reset-passphrase`, `rollback`, `accept-copy`, `reset` | operations.md 4 |
+| `internal/commands` | terminal commands in the vault process: `setup`, `pair`, `gocardless`, `rotate`, `recovery-code`, `reset-passphrase`, `rollback`, `accept-copy`, `reset` | operations.md 4 |
 | `internal/pairing` | the vault process's pairing window: the secret, the request's checks, the hand-off to `pair` | pairing.md 1, 5 |
-| `internal/adminweb` | admin sign-in page, `__Host-` sessions, bound CSRF, `Origin` checks, authenticated page registration | api.md 1, 6 |
+| `internal/adminweb` | admin sign-in page, `__Host-` sessions, bound CSRF, `Origin` checks, and the signed-in pages: status, Enable Banking, GoCardless, banks, phone, outbox, settings. A page opens the vault with the session's derived credential for one action; a session holds the bank authorizations it started | api.md 1, 6, 7; operations.md 3, 6 |
+| `internal/statusreport` | what `lnbridge status` and the status page show, read without a key | operations.md 6 |
 | `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
 | `internal/cmd/fakephone` | a Go fake phone and soak driver for end-to-end tests | |
 | `internal/ptytest` | pseudo-terminals for tests that type at a command as a person would | |
