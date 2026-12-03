@@ -29,7 +29,8 @@ import (
 // Test-only switches. They exist only in a build with the fakebank tag; the release build has none.
 //
 //   - LNB_TEST_MUTANT=vault-dumpable leaves the vault process dumpable, so a test can show that it
-//     notices when the protection is missing.
+//     notices when the protection is missing. LNB_TEST_MUTANT=log-callback-state makes front log each
+//     bank callback's state, so the log audit can show that it finds one.
 //   - The message test-secret makes the vault process place a known secret in memory and answer with
 //     its address, more than an attacker would know.
 //   - test-challenge answers the phone's current challenge, 32 random bytes that stand for one.

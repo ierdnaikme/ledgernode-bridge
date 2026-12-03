@@ -106,6 +106,10 @@ jobs:
           go vet -tags libsqlite3,fakebank ./...
           go test -race -tags libsqlite3,fakebank ./...
 
+      - name: Audit the logs for callback states, codes and secrets
+        if: ${{ !cancelled() }}
+        run: scripts/audit-logs.sh
+
       - name: Lint
         if: ${{ !cancelled() }}
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0

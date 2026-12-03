@@ -90,7 +90,7 @@ func serveMain(stderr io.Writer) int {
 	statements := &front.Statements{Root: root, Log: logger}
 	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/ack", statements.Handler(false))
 	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/reject", statements.Handler(true))
-	callbacks := &front.Callbacks{Vault: sv, Log: logger}
+	callbacks := &front.Callbacks{Vault: sv, Log: logger, Plant: mutant("log-callback-state")}
 	front.SetHandler(routes, http.MethodGet, "/eb/callback", callbacks.Handler(link.CallbackEnableBanking))
 	front.SetHandler(routes, http.MethodGet, "/gc/callback/{state}", callbacks.Handler(link.CallbackGoCardless))
 	traffic := front.NewTraffic(nil)

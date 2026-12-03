@@ -55,6 +55,9 @@ const forwardTimeout = 30 * time.Second
 type Callbacks struct {
 	Vault Caller
 	Log   *log.Logger
+	// Plant logs each callback's state: a test-only switch (fakebank builds) that shows the log audit
+	// can find what it looks for. The release build never sets it.
+	Plant bool
 
 	wg sync.WaitGroup
 }
@@ -71,6 +74,9 @@ func (c *Callbacks) Handler(provider string) http.Handler {
 			cb.State, cb.Code = q.Get("state"), q.Get("code")
 		}
 		writeCallbackPage(w)
+		if c.Plant && c.Log != nil {
+			c.Log.Printf("planted for the log audit: %s", cb.State)
+		}
 		body, err := cb.Encode()
 		if err != nil {
 			return // no state, or values no authorization of Bridge's carries
