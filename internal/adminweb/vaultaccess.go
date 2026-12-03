@@ -8,6 +8,7 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
 )
@@ -56,4 +57,15 @@ func (s *Server) vaultTrouble(r *http.Request, err error) string {
 		s.logf("admin page %s: %v", r.URL.Path, err)
 		return "Bridge couldn't open the vault. Its log says why."
 	}
+}
+
+// withProviders is withVault with the bank providers' services built on the open vault.
+func (s *Server) withProviders(ctx context.Context, sess *Session, fn func(ctx context.Context, v *vault.Session, p *providers.Set) error) error {
+	return s.withVault(ctx, sess, func(ctx context.Context, v *vault.Session) error {
+		set, err := providers.New(v.DB().DB, s.banks)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, v, set)
+	})
 }

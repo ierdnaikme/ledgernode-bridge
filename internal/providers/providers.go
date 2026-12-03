@@ -1,0 +1,56 @@
+// Package providers builds the bank providers' services on an open vault's database, for the admin
+// page and for a sync alike. Everything they keep, their keys and secrets included, lives in that
+// database; a service lasts as long as the open.
+package providers
+
+import (
+	"database/sql"
+	"net/http"
+	"time"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/banking"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/keys"
+)
+
+// Config is what the services need besides the database.
+type Config struct {
+	// PhoneHost is LNB_PHONE_HOST: the banks send the browser back to https://<PhoneHost>.
+	PhoneHost string
+	// EnableBankingAPI is the API's base URL; empty is Enable Banking's own. Only tests set it.
+	EnableBankingAPI string
+	// HTTPClient carries the requests; nil uses each client's own, with its timeouts.
+	HTTPClient *http.Client
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+}
+
+// CallbackBase is the address the banks send the browser back to, without a path.
+func (c Config) CallbackBase() string { return "https://" + c.PhoneHost }
+
+// Set is the services of one open vault.
+type Set struct {
+	EnableBanking *eb.Service
+	Lifecycle     *banking.Lifecycle
+}
+
+// New builds the services on db.
+func New(db *sql.DB, cfg Config) (*Set, error) {
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	lifecycle := banking.NewLifecycle(db, now)
+	ebs, err := eb.NewService(db, "", eb.Config{
+		Now:             now,
+		APIBaseURL:      cfg.EnableBankingAPI,
+		HTTPClient:      cfg.HTTPClient,
+		KeyStore:        keys.NewProtectedEnableBankingKeys(db, now),
+		Lifecycle:       lifecycle,
+		CallbackBaseURL: cfg.CallbackBase(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &Set{EnableBanking: ebs, Lifecycle: lifecycle}, nil
+}

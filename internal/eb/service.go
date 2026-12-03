@@ -43,6 +43,9 @@ type Config struct {
 	KeyStore KeyStore
 	// Lifecycle is the lifecycle shared with the other providers; a nil value creates a private one.
 	Lifecycle *banking.Lifecycle
+	// CallbackBaseURL is where Enable Banking sends the browser back, without a path: Bridge's phone
+	// name over https. Empty reads the connector_base_url setting, as ln-connector did.
+	CallbackBaseURL string
 }
 
 // KeyStore is where the Enable Banking application key rests, selected by fingerprint.
@@ -66,6 +69,7 @@ type Service struct {
 	consentFallback time.Duration
 	credentials     sync.RWMutex
 	lifecycle       *banking.Lifecycle
+	callbackBase    string
 }
 
 type lockedReader struct {
@@ -108,6 +112,7 @@ func NewService(database *sql.DB, dataDirectory string, config Config) (*Service
 		authTTL:         config.AuthSessionTTL,
 		consentFallback: config.ConsentFallback,
 		lifecycle:       config.Lifecycle,
+		callbackBase:    config.CallbackBaseURL,
 	}
 	var expected *keys.Fingerprint
 	ctx := context.Background()
@@ -116,6 +121,13 @@ func NewService(database *sql.DB, dataDirectory string, config Config) (*Service
 		expected = &fingerprint
 	} else if !errors.Is(credentialErr, ErrNotConfigured) {
 		return nil, credentialErr
+	} else {
+		// A key Bridge made, waiting for its application id, is the one to keep.
+		made, err := madeKeyFingerprint(ctx, database)
+		if err != nil {
+			return nil, err
+		}
+		expected = made
 	}
 	if err := store.Reconcile(ctx, expected); err != nil {
 		return nil, fmt.Errorf("reconcile Enable Banking credentials: %w", err)
@@ -161,6 +173,9 @@ func (c storedCredentials) Credentials(ctx context.Context) (Credentials, error)
 
 // CallbackURL is the exact redirect URL registered in the Enable Banking Control Panel.
 func (s *Service) CallbackURL(ctx context.Context) (string, error) {
+	if s.callbackBase != "" {
+		return s.callbackBase + callbackPath, nil
+	}
 	baseURL, err := state.GetSetting(ctx, s.database, state.ConnectorBaseURLKey)
 	if err != nil {
 		return "", fmt.Errorf("read connector base URL: %w", err)

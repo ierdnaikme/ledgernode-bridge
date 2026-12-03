@@ -17,6 +17,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
@@ -51,6 +52,8 @@ type Config struct {
 	Log      *log.Logger
 	// ControlDir holds front's status socket, which the status page reads.
 	ControlDir string
+	// Providers configures the bank providers' services; PhoneHost defaults to Settings.PhoneHost.
+	Providers providers.Config
 }
 
 // Server serves the admin page over connections handed in by front.
@@ -62,6 +65,7 @@ type Server struct {
 	now      func() time.Time
 	log      *log.Logger
 	control  string
+	banks    providers.Config
 
 	csrf     bootCSRF
 	sessions *sessionStore
@@ -89,6 +93,12 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Providers.PhoneHost == "" {
+		cfg.Providers.PhoneHost = cfg.Settings.PhoneHost
+	}
+	if cfg.Providers.Now == nil {
+		cfg.Providers.Now = cfg.Now
+	}
 	csrf, err := newBootCSRF()
 	if err != nil {
 		return nil, err
@@ -101,6 +111,7 @@ func New(cfg Config) (*Server, error) {
 		now:      cfg.Now,
 		log:      cfg.Log,
 		control:  cfg.ControlDir,
+		banks:    cfg.Providers,
 		csrf:     csrf,
 		sessions: newSessionStore(),
 		mux:      http.NewServeMux(),
