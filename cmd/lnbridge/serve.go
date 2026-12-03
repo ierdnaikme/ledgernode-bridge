@@ -82,6 +82,9 @@ func serveMain(stderr io.Writer) int {
 	box := &front.Outbox{Root: root, Log: logger}
 	front.SetHandler(routes, http.MethodGet, "/v1/outbox", box.Manifest())
 	front.SetHandler(routes, http.MethodGet, "/v1/outbox/{export_id}", box.Download())
+	statements := &front.Statements{Root: root, Log: logger}
+	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/ack", statements.Handler(false))
+	front.SetHandler(routes, http.MethodPost, "/v1/outbox/{export_id}/reject", statements.Handler(true))
 	f := &front.Front{
 		Settings: settings,
 		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),

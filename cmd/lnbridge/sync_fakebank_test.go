@@ -200,8 +200,47 @@ func TestServeSyncEndToEnd(t *testing.T) {
 	if st := c.wait(jobOf(t, accepted2), terminal); st.State != api.Failed || st.Class != api.DeliveryOpen {
 		t.Fatalf("second job: %+v", st)
 	}
+	// The phone acknowledges each batch it imported; front stores them. The batch before the next
+	// must be acknowledged first.
+	if len(m.Batches) > 1 {
+		last := m.Batches[len(m.Batches)-1]
+		body := outbox.AckBody(m.DeliveryID, last.ExportID, last.Number)
+		status, b := c.do("POST", "/v1/outbox/"+last.ExportID.String()+"/ack", body, "Content-Type", "application/json",
+			"X-LNB-Signature", c.phone.Sign(wire.OpAck, "", body))
+		if status != 409 {
+			t.Fatalf("the last batch first: %d %q", status, b)
+		}
+	}
+	for _, b := range m.Batches {
+		body := outbox.AckBody(m.DeliveryID, b.ExportID, b.Number)
+		status, answer := c.do("POST", "/v1/outbox/"+b.ExportID.String()+"/ack", body, "Content-Type", "application/json",
+			"X-LNB-Signature", c.phone.Sign(wire.OpAck, "", body))
+		if status != 200 || string(answer) != `{"result":"stored"}` {
+			t.Fatalf("ack %d: %d %q", b.Number, status, answer)
+		}
+	}
+	// The next sync's open applies them: nothing waits, and the bank has nothing new.
+	key3, body3 := c.syncRequest()
+	status, accepted3 := c.post(key3, body3)
+	if status != 202 {
+		t.Fatalf("third sync: %d %q", status, accepted3)
+	}
+	if st := c.wait(jobOf(t, accepted3), terminal); st.State != api.NoChanges {
+		t.Fatalf("after the acknowledgements: %+v", st)
+	}
+	status, signed = c.do("GET", "/v1/outbox", nil)
+	if m2, err := outbox.InnerOfOwnManifest(signed); status != 200 || err != nil || !m2.DeliveryID.IsZero() || m2.Version <= m.Version {
+		t.Fatalf("the manifest after: %d %+v %v", status, m2, err)
+	}
+	// An acknowledgement sent again now is settled.
+	b := m.Batches[0]
+	again := outbox.AckBody(m.DeliveryID, b.ExportID, b.Number)
+	if status, answer := c.do("POST", "/v1/outbox/"+b.ExportID.String()+"/ack", again, "Content-Type", "application/json",
+		"X-LNB-Signature", c.phone.Sign(wire.OpAck, "", again)); status != 200 || string(answer) != `{"result":"settled"}` {
+		t.Fatalf("an applied ack again: %d %q", status, answer)
+	}
 	// The vault process exits after each job.
-	log.waitFor(t, "the vault process ended", 2)
+	log.waitFor(t, "the vault process ended", 3)
 }
 
 // The vault process killed during a fetch: the job is interrupted, and the next sync works.

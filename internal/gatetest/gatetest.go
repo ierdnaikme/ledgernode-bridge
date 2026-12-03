@@ -55,20 +55,39 @@ func slot(t testing.TB, conn wire.UUID, kind unlock.Kind, recipient wire.UUID, r
 	return out
 }
 
+// Fixed names an installation's ids and the phone's signing key, as test vectors fix them. Zero
+// values are made at random.
+type Fixed struct {
+	ConnectorID, RecipientID wire.UUID
+	Signing                  *ecdsa.PrivateKey
+}
+
 // New makes an installation in a new temporary directory.
-func New(t testing.TB) *Installation {
+func New(t testing.TB) *Installation { return NewWith(t, Fixed{}) }
+
+// NewWith makes an installation with fixed ids or signing key.
+func NewWith(t testing.TB, f Fixed) *Installation {
 	t.Helper()
 	dir := t.TempDir()
 	in := &Installation{T: t, Root: vaultfs.Root{Data: filepath.Join(dir, "data"), Identity: filepath.Join(dir, "identity")}}
 	if err := in.Root.MakeDirs(); err != nil {
 		t.Fatal(err)
 	}
-	conn, recipient := wire.NewUUID(), wire.NewUUID()
+	conn, recipient := f.ConnectorID, f.RecipientID
+	if conn.IsZero() {
+		conn = wire.NewUUID()
+	}
+	if recipient.IsZero() {
+		recipient = wire.NewUUID()
+	}
 	rootKey := make([]byte, 32)
 	_, _ = rand.Read(rootKey)
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
+	k := f.Signing
+	if k == nil {
+		var err error
+		if k, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
+			t.Fatal(err)
+		}
 	}
 	pub, err := k.PublicKey.Bytes()
 	if err != nil {
