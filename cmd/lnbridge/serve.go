@@ -8,10 +8,13 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
@@ -22,6 +25,11 @@ const helloTimeout = 10 * time.Second
 
 func serveMain(stderr io.Writer) int {
 	logger := log.New(stderr, "front: ", 0)
+	settings, err := front.SettingsFrom(os.Getenv)
+	if err != nil {
+		logger.Printf("%v", err)
+		return 1
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		logger.Printf("can't find this program: %v", err)
@@ -44,24 +52,63 @@ func serveMain(stderr io.Writer) int {
 		}
 		logger.Printf("the vault process ended")
 	}
+	f := &front.Front{
+		Settings: settings,
+		Phone:    front.PhoneHandler(settings, front.Routes(), nil),
+		Admin:    handOverAdmin(sv),
+		Log:      logger,
+	}
+	lns, err := f.Listen(listenAddrs())
+	if err != nil {
+		logger.Printf("%v", err)
+		return 1
+	}
 	ln, err := control.Listen(controlDir())
 	if err != nil {
+		for _, l := range lns {
+			_ = l.Close()
+		}
 		logger.Printf("%v", err)
 		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
-	served := make(chan struct{})
-	go func() {
-		defer close(served)
-		control.Serve(ctx, ln, handOver(sv), logger)
-	}()
-	logger.Printf("ready, version %s", version.Bridge)
+	var wg sync.WaitGroup
+	wg.Go(func() { control.Serve(ctx, ln, handOver(sv), logger) })
+	wg.Go(func() {
+		if err := f.Serve(ctx, lns); err != nil {
+			logger.Printf("%v", err)
+			stop()
+		}
+	})
+	for _, p := range []front.Port{front.PhonePort, front.AdminPort, front.AdminLoopbackPort} {
+		if a := f.Addr(p); a != nil {
+			logger.Printf("port %d listens on %s", p, a)
+		}
+	}
+	logger.Printf("ready, version %s, profile %s", version.Bridge, settings.Profile)
 	<-ctx.Done()
 	logger.Printf("stopping")
-	<-served
+	wg.Wait()
 	sv.Stop()
 	return 0
+}
+
+// kindAdmin hands an admin connection to the vault process; the body names the port.
+const kindAdmin = "admin"
+
+// handOverAdmin passes an admin connection, unread, to the vault process.
+func handOverAdmin(sv *vaultproc.Supervisor) front.AdminHandover {
+	return func(ctx context.Context, conn *os.File, port front.Port) error {
+		m, err := sv.Call(ctx, link.Message{Kind: kindAdmin, Body: []byte(strconv.Itoa(int(port))), File: conn}, true)
+		if err != nil {
+			return err
+		}
+		if m.Kind != kindAdmin {
+			return fmt.Errorf("the vault process answered %q: %s", m.Kind, m.Body)
+		}
+		return nil
+	}
 }
 
 // handOver passes a terminal command's connection, unread, to the vault process, starting one if none

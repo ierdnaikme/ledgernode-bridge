@@ -1,0 +1,89 @@
+package front
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/pair"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/wire"
+)
+
+// Profile is the ingress in front of Bridge (spec/operations.md, section 1). It decides which header
+// holds the client's address.
+type Profile string
+
+// The three profiles.
+const (
+	Caddy      Profile = "caddy"
+	Cloudflare Profile = "cloudflare"
+	Tailscale  Profile = "tailscale"
+)
+
+// AddressHeader is the one header the profile reads the client's address from (spec/api.md, section 1).
+func (p Profile) AddressHeader() string {
+	if p == Cloudflare {
+		return "CF-Connecting-IP"
+	}
+	return "X-Forwarded-For"
+}
+
+// tailscaleAdminPort is the admin page's port on the tailnet name.
+const tailscaleAdminPort = ":8443"
+
+// Settings are the four LNB_ variables (spec/operations.md, section 2).
+type Settings struct {
+	Profile       Profile
+	PhoneHost     string // the phone API's name, without a port
+	AdminHost     string // the admin page's name; with :8443 in tailscale
+	AdminLoopback bool   // listen on 8789 for the host's own 127.0.0.1:8788
+}
+
+// The variables' names.
+const (
+	EnvProfile       = "LNB_PROFILE"
+	EnvPhoneHost     = "LNB_PHONE_HOST"
+	EnvAdminHost     = "LNB_ADMIN_HOST"
+	EnvAdminLoopback = "LNB_ADMIN_LOOPBACK"
+)
+
+// SettingsFrom reads and checks the settings. Front refuses to start on an invalid one.
+func SettingsFrom(getenv func(string) string) (Settings, error) {
+	s := Settings{
+		Profile:   Profile(getenv(EnvProfile)),
+		PhoneHost: getenv(EnvPhoneHost),
+		AdminHost: getenv(EnvAdminHost),
+	}
+	switch s.Profile {
+	case Caddy, Cloudflare, Tailscale:
+	default:
+		return Settings{}, fmt.Errorf("%s must be caddy, cloudflare or tailscale, not %q", EnvProfile, s.Profile)
+	}
+	// The phone API's name becomes the origin in the pairing QR, so it follows that rule.
+	if !pair.ValidOrigin("https://" + s.PhoneHost) {
+		return Settings{}, fmt.Errorf("%s must be a lowercase DNS name with a dot and no port, not %q", EnvPhoneHost, s.PhoneHost)
+	}
+	name, port := s.AdminHost, ""
+	if i := strings.LastIndexByte(name, ':'); i >= 0 {
+		name, port = name[:i], name[i:]
+	}
+	if !wire.ValidDNSName(name) {
+		return Settings{}, fmt.Errorf("%s must be a lowercase DNS name with a dot, not %q", EnvAdminHost, s.AdminHost)
+	}
+	switch {
+	case s.Profile == Tailscale && port != tailscaleAdminPort:
+		return Settings{}, fmt.Errorf("%s must end in %s with the tailscale profile, not %q", EnvAdminHost, tailscaleAdminPort, s.AdminHost)
+	case s.Profile != Tailscale && port != "":
+		return Settings{}, fmt.Errorf("%s takes no port with the %s profile, not %q", EnvAdminHost, s.Profile, s.AdminHost)
+	}
+	switch getenv(EnvAdminLoopback) {
+	case "", "0":
+	case "1":
+		if s.Profile == Tailscale {
+			return Settings{}, fmt.Errorf("%s=1 is for the caddy and cloudflare profiles", EnvAdminLoopback)
+		}
+		s.AdminLoopback = true
+	default:
+		return Settings{}, fmt.Errorf("%s must be 0 or 1, not %q", EnvAdminLoopback, getenv(EnvAdminLoopback))
+	}
+	return s, nil
+}

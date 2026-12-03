@@ -54,7 +54,7 @@ func startServe(t *testing.T) ([]string, *syncBuffer) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	env = append(env, "LNB_TEST_CONTROL_DIR="+dir+"/c")
+	env = append(env, "LNB_TEST_CONTROL_DIR="+dir+"/c", "LNB_TEST_LISTEN=any")
 	env = append(env, serveSettings()...)
 	cmd := exec.Command(exe, "serve") //nolint:gosec,noctx // the test binary itself, stopped below
 	cmd.Env = env

@@ -4,6 +4,7 @@ package main
 
 import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
 
@@ -16,3 +17,5 @@ func controlDir() string { return control.DefaultDir }
 func testCommand(string) bool { return false }
 
 func addTestCommands(map[string]control.Command) {}
+
+func listenAddrs() front.Addrs { return front.DefaultAddrs }

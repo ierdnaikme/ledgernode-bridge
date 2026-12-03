@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
@@ -23,7 +24,8 @@ import (
 //   - The message test-secret makes the vault process place a known secret in memory and answer with
 //     its address, more than an attacker would know.
 //   - test-challenge answers the phone's current challenge, 32 random bytes that stand for one.
-//   - LNB_TEST_CONTROL_DIR puts the control socket in another directory.
+//   - LNB_TEST_CONTROL_DIR puts the control socket in another directory, and LNB_TEST_LISTEN=any
+//     makes front listen on free ports of 127.0.0.1, so tests can run side by side.
 //   - The terminal commands test-echo and test-wait exist for the control socket's tests.
 //   - test-work begins work of the kind its body names (sync, command or admin) and ends it after the
 //     time in its last 8 bytes (nanoseconds); the answer is the error, if any.
@@ -119,4 +121,11 @@ func addTestCommands(m map[string]control.Command) {
 		<-s.Context().Done()
 		return 1
 	}
+}
+
+func listenAddrs() front.Addrs {
+	if os.Getenv("LNB_TEST_LISTEN") == "any" {
+		return front.Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0", AdminLoopback: "127.0.0.1:0"}
+	}
+	return front.DefaultAddrs
 }

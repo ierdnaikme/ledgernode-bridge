@@ -115,3 +115,25 @@ func TestUsage(t *testing.T) {
 func serveSettings() []string {
 	return []string{"LNB_PROFILE=caddy", "LNB_PHONE_HOST=bridge.example.com", "LNB_ADMIN_HOST=bridge-admin.example.com"}
 }
+
+// Front refuses to start on an invalid setting, and says which.
+func TestServeRefusesInvalidSettings(t *testing.T) {
+	t.Parallel()
+	exe, env := self(t)
+	for _, bad := range [][]string{
+		{"LNB_PROFILE=nginx", "LNB_PHONE_HOST=bridge.example.com", "LNB_ADMIN_HOST=bridge-admin.example.com"},
+		{"LNB_PROFILE=caddy", "LNB_PHONE_HOST=bridge.example.com:443", "LNB_ADMIN_HOST=bridge-admin.example.com"},
+		{"LNB_PROFILE=caddy", "LNB_PHONE_HOST=bridge.example.com", "LNB_ADMIN_HOST=bridge-admin.example.com", "LNB_ADMIN_LOOPBACK=true"},
+		{"LNB_PHONE_HOST=bridge.example.com", "LNB_ADMIN_HOST=bridge-admin.example.com"},
+	} {
+		cmd := exec.CommandContext(t.Context(), exe, "serve") //nolint:gosec // the test binary itself
+		cmd.Env = append(append([]string{}, env...), bad...)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(stderr.String(), "LNB_") || strings.Contains(stderr.String(), "ready") {
+			t.Fatalf("%v: %v, %q", bad, err, stderr.String())
+		}
+	}
+}
