@@ -137,3 +137,16 @@ func (s *Server) bankTrouble(r *http.Request, provider string, err error) string
 	}
 	return s.vaultTrouble(r, err)
 }
+
+type banksData struct {
+	Notes     []string
+	Finishing int
+}
+
+// banksGet is the banks page: what finished since the last visit, and the way to connect a bank.
+func (s *Server) banksGet(w http.ResponseWriter, r *http.Request) {
+	p := page(r, "banks", "Banks", nil)
+	notes, finishing := SessionFrom(r.Context()).takeNotes()
+	p.Page = banksData{Notes: notes, Finishing: finishing}
+	renderPage(w, http.StatusOK, "page-banks", p)
+}

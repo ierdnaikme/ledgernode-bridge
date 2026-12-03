@@ -23,13 +23,18 @@ var errSessionEnded = errors.New("adminweb: the session has ended")
 // withVault opens the vault with the session's credential for one action and closes it after: an
 // admin session keeps no vault open between requests. ctx should be the request's.
 func (s *Server) withVault(ctx context.Context, sess *Session, fn func(ctx context.Context, v *vault.Session) error) error {
+	return s.withVaultWaiting(ctx, vaultWait, sess, fn)
+}
+
+// withVaultWaiting is withVault that waits up to wait for the vault's lock.
+func (s *Server) withVaultWaiting(ctx context.Context, wait time.Duration, sess *Session, fn func(ctx context.Context, v *vault.Session) error) error {
 	secret, ok := sess.credential()
 	if !ok {
 		return errSessionEnded
 	}
 	defer wire.Wipe(secret)
 	cred := vault.Credential{Kind: unlock.KindPassphrase, Secret: secret, Derived: true}
-	v, err := vault.OpenWithin(ctx, vaultWait, s.root, cred, s.now())
+	v, err := vault.OpenWithin(ctx, wait, s.root, cred, s.now())
 	if err != nil {
 		return err
 	}
@@ -61,7 +66,12 @@ func (s *Server) vaultTrouble(r *http.Request, err error) string {
 
 // withProviders is withVault with the bank providers' services built on the open vault.
 func (s *Server) withProviders(ctx context.Context, sess *Session, fn func(ctx context.Context, v *vault.Session, p *providers.Set) error) error {
-	return s.withVault(ctx, sess, func(ctx context.Context, v *vault.Session) error {
+	return s.withProvidersWaiting(ctx, vaultWait, sess, fn)
+}
+
+// withProvidersWaiting is withProviders that waits up to wait for the vault's lock.
+func (s *Server) withProvidersWaiting(ctx context.Context, wait time.Duration, sess *Session, fn func(ctx context.Context, v *vault.Session, p *providers.Set) error) error {
+	return s.withVaultWaiting(ctx, wait, sess, func(ctx context.Context, v *vault.Session) error {
 		set, err := providers.New(v.DB().DB, s.banks)
 		if err != nil {
 			return err

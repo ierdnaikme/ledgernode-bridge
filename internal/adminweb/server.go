@@ -70,7 +70,9 @@ type Server struct {
 	csrf     bootCSRF
 	sessions *sessionStore
 	links    *bankLinks
-	mux      *http.ServeMux
+
+	completions sync.WaitGroup // bank authorizations finishing in the background
+	mux         *http.ServeMux
 
 	ln     *chanListener
 	http   *http.Server
@@ -199,12 +201,14 @@ func (s *Server) Handle(m link.Message) link.Message {
 	return link.Message{Kind: KindAdmin}
 }
 
-// Shutdown drains in-flight admin HTTP requests, closes idle connections, and clears all sessions.
+// Shutdown drains in-flight admin HTTP requests, closes idle connections, waits for bank
+// authorizations finishing in the background, and clears all sessions.
 func (s *Server) Shutdown(ctx context.Context) error {
 	_ = s.ln.Close()
 	err := s.http.Shutdown(ctx)
 	<-s.served
-	s.sessions.clear()
+	s.sessions.clear() // ends each session's work, which stops what it was finishing
+	s.completions.Wait()
 	return err
 }
 

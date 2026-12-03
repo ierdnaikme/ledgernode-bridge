@@ -54,6 +54,7 @@ func vaultMain(stderr io.Writer) int {
 			return 1
 		}
 		s.Handle(adminweb.KindAdmin, admin.Handle)
+		s.Handle(link.KindBankCallback, admin.HandleCallback)
 	}
 	window := pairing.NewWindow(life, s, nil)
 	s.Handle(pairing.KindComplete, window.Handle)

@@ -108,6 +108,7 @@ func (s *Server) registerPages() {
 		"phone":    s.phoneGet,
 		"outbox":   s.outboxGet,
 		"eb":       s.ebGet,
+		"banks":    s.banksGet,
 	}
 	for _, sec := range sections {
 		if sec.Path == "/ui/" {

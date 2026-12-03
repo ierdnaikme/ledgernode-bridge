@@ -48,8 +48,32 @@ type Session struct {
 	digest     [sha256.Size]byte
 	csrfDigest [sha256.Size]byte
 
-	mu   sync.Mutex
-	cred []byte // derived passphrase credential, wiped when the session ends
+	mu      sync.Mutex
+	cred    []byte   // derived passphrase credential, wiped when the session ends
+	notices []string // what finished in the background, for the next banks page
+	pending int      // bank authorizations finishing in the background
+}
+
+// note leaves a line for the session's next banks page.
+func (s *Session) note(line string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notices = append(s.notices, line)
+}
+
+// takeNotes returns the lines left since the last call, and how many authorizations still finish.
+func (s *Session) takeNotes() ([]string, int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.notices
+	s.notices = nil
+	return n, s.pending
+}
+
+func (s *Session) finishing(delta int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pending += delta
 }
 
 // Wipe erases the session's derived credential.

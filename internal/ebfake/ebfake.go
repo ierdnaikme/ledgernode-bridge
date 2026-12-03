@@ -30,7 +30,9 @@ type Server struct {
 	failures map[string]failure  // by path prefix
 	banks    []Bank
 	auths    []Authorization
-	requests []string // "METHOD /path" of every request
+	codes    map[string]int // code → authorization index
+	hold     chan struct{}  // while set, POST /sessions waits for it to close
+	requests []string       // "METHOD /path" of every request
 }
 
 // Account is an account the fake bank holds: what a session lists, its rows and its balance.
@@ -91,11 +93,12 @@ type app struct {
 // New starts a fake. Close it when done.
 func New() *Server {
 	s := &Server{apps: map[string]*app{}, sessions: map[string]*session{}, accounts: map[string]*Account{},
-		failures: map[string]failure{}}
+		failures: map[string]failure{}, codes: map[string]int{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /application", s.application)
 	mux.HandleFunc("GET /aspsps", s.aspsps)
 	mux.HandleFunc("POST /auth", s.auth)
+	mux.HandleFunc("POST /sessions", s.createSession)
 	mux.HandleFunc("GET /sessions/{id}", s.sessionDetails)
 	mux.HandleFunc("GET /accounts/{uid}/transactions", s.transactions)
 	mux.HandleFunc("GET /accounts/{uid}/balances", s.balances)
@@ -196,6 +199,84 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 	n := len(s.auths)
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]string{"url": "https://bank.example.net/login/" + strconv.Itoa(n)})
+}
+
+// Approve is the person logging in at the bank for the authorization started with state: it returns
+// the code the bank sends back with the browser.
+func (s *Server) Approve(state string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, a := range s.auths {
+		if a.State == state {
+			code := "code-" + strconv.Itoa(i+1)
+			s.codes[code] = i
+			return code, true
+		}
+	}
+	return "", false
+}
+
+// HoldSessions makes code exchanges wait until the returned function is called.
+func (s *Server) HoldSessions() (release func()) {
+	ch := make(chan struct{})
+	s.mu.Lock()
+	s.hold = ch
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			s.hold = nil
+			s.mu.Unlock()
+			close(ch)
+		})
+	}
+}
+
+// createSession exchanges an approved code for a session that shares the bank's accounts.
+func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authorize(w, r); !ok {
+		return
+	}
+	var req struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	s.mu.Lock()
+	hold := s.hold
+	s.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.codes[req.Code]
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "WRONG_AUTHORIZATION_CODE"})
+		return
+	}
+	delete(s.codes, req.Code)
+	a := s.auths[i]
+	var bank *Bank
+	for j := range s.banks {
+		if s.banks[j].Name == a.Bank && s.banks[j].Country == a.Country {
+			bank = &s.banks[j]
+		}
+	}
+	if bank == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ASPSP_NOT_FOUND"})
+		return
+	}
+	id := "session-" + strconv.Itoa(len(s.sessions)+1)
+	sess := &session{validUntil: a.ValidUntil}
+	out := []map[string]any{}
+	for _, acc := range bank.Accounts {
+		s.accounts[acc.UID] = acc
+		sess.accounts = append(sess.accounts, acc.UID)
+		out = append(out, accountJSON(acc))
+	}
+	s.sessions[id] = sess
+	writeJSON(w, http.StatusOK, map[string]any{"session_id": id, "accounts": out, "access": map[string]string{"valid_until": a.ValidUntil}})
 }
 
 // AddSession makes a session that shares the accounts, as a completed authorization would.
@@ -309,7 +390,8 @@ func (s *Server) application(w http.ResponseWriter, r *http.Request) {
 }
 
 func accountJSON(a *Account) map[string]any {
-	return map[string]any{"uid": a.UID, "name": a.Name, "currency": a.Currency, "account_id": map[string]any{"iban": a.IBAN}}
+	return map[string]any{"uid": a.UID, "name": a.Name, "currency": a.Currency, "identification_hash": "hash-" + a.IBAN,
+		"account_id": map[string]any{"iban": a.IBAN}}
 }
 
 func (s *Server) sessionDetails(w http.ResponseWriter, r *http.Request) {
