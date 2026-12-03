@@ -1,0 +1,22 @@
+{{define "login"}}{{template "head" .}}
+<body class="solo">
+  <main class="card solo-card">
+    {{template "solo-brand"}}
+    <div><h1>Sign in</h1></div>
+    {{if .Error}}<div class="banner neg" role="alert">{{template "i-alert"}}<div class="banner-text"><span>{{.Error}}</span></div></div>{{end}}
+    <form method="post" action="/ui/login">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <div class="field">
+        <label for="username">User</label>
+        <input id="username" type="text" name="username" value="bridge" autocomplete="username" readonly>
+      </div>
+      <div class="field">
+        <label for="passphrase">Passphrase</label>
+        <input id="passphrase" type="password" name="passphrase" autocomplete="current-password" required autofocus>
+      </div>
+      <div class="form-actions"><button class="lg block" type="submit">Sign in</button></div>
+    </form>
+  </main>
+</body>
+</html>
+{{end}}

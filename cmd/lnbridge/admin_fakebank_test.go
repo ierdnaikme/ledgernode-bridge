@@ -170,7 +170,7 @@ func TestServeAdminSignIn(t *testing.T) {
 
 	// Signed-in page renders, and loopback 8789 also accepts the session without X-Forwarded-For.
 	resp = adminDo(t, loopback, "GET", "/ui/", "localhost:8788", "", "", []*http.Cookie{sessCookie}, nil)
-	if resp.status != 200 || !strings.Contains(resp.body, "Signed in.") {
+	if resp.status != 200 || !strings.Contains(resp.body, `action="/ui/logout"`) {
 		t.Fatalf("GET /ui/ on 8789: %d %q", resp.status, resp.body)
 	}
 	logoutCSRF := extractAdminCSRF(t, resp.body)

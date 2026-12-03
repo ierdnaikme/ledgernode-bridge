@@ -502,6 +502,14 @@ func (w *Work) Rename(name string) {
 // Deadline is the work's hard limit; nothing moves it.
 func (w *Work) Deadline() time.Time { return w.deadline }
 
+// Limits returns an admin session's idle time and its whole length; idle is zero for other work.
+func (w *Work) Limits() (idle, total time.Duration) {
+	l := w.life
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return w.idle, w.deadline.Sub(w.started)
+}
+
 // Context ends when the work ends, at its limits, or when a rotation stops a sync; context.Cause
 // says which. Everything the work does derives from it.
 func (w *Work) Context() context.Context { return w.ctx }

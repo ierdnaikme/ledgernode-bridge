@@ -229,7 +229,7 @@ func TestSignInSessionSignOutAndExpiry(t *testing.T) {
 	req.AddCookie(sessCookie)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Signed in.") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<h1>Status</h1>") {
 		t.Fatalf("GET /ui/ signed in: %d %q", rec.Code, rec.Body.String())
 	}
 	logoutCSRF := extractCSRF(t, rec.Body.String())

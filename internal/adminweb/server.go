@@ -1,12 +1,10 @@
 package adminweb
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"html/template"
 	"log"
 	"net"
 	"net/http"
@@ -35,7 +33,7 @@ const (
 
 	loginCSRFPurpose = "admin-login"
 
-	adminCSP = "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	adminCSP = "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 	readHeaderTimeout = 10 * time.Second
 	readTimeout       = 30 * time.Second
@@ -109,6 +107,7 @@ func New(cfg Config) (*Server, error) {
 	s.mux.HandleFunc("GET /ui/login", s.handleLoginGet)
 	s.mux.HandleFunc("POST /ui/login", s.handleLoginPost)
 	s.mux.HandleFunc("POST /ui/logout", s.handleLogoutPost)
+	s.registerPages()
 
 	s.http = &http.Server{
 		Handler:           s.wrap(s.mux),
@@ -320,7 +319,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
 		return
 	}
-	renderHTML(w, http.StatusOK, homeTmpl, homeData{CSRFToken: sess.CSRFToken})
+	s.statusPage(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)))
 }
 
 func (s *Server) handleLoginGet(w http.ResponseWriter, r *http.Request) {
@@ -464,7 +463,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, status int, errMsg string) {
 		return
 	}
 	setHostCookie(w, formCSRFCookieName, token, int(formCSRFLifetime/time.Second))
-	renderHTML(w, status, loginTmpl, loginData{CSRFToken: token, Error: errMsg})
+	render(w, status, "login", loginData{Title: "Sign in", CSRFToken: token, Error: errMsg})
 }
 
 func (s *Server) logf(format string, a ...any) {
@@ -478,54 +477,9 @@ func flush(w http.ResponseWriter) {
 }
 
 type loginData struct {
+	Title     string
 	CSRFToken string
 	Error     string
-}
-
-type homeData struct {
-	CSRFToken string
-}
-
-var loginTmpl = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Bridge — Sign in</title></head>
-<body>
-<h1>Bridge</h1>
-{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
-<form method="post" action="/ui/login">
-<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-<p><label for="username">User</label> <input id="username" type="text" name="username" value="bridge" autocomplete="username" readonly></p>
-<p><label for="passphrase">Passphrase</label> <input id="passphrase" type="password" name="passphrase" autocomplete="current-password" required autofocus></p>
-<p><button type="submit">Sign in</button></p>
-</form>
-</body>
-</html>
-`))
-
-var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Bridge — Admin</title></head>
-<body>
-<h1>Bridge</h1>
-<p>Signed in.</p>
-<form method="post" action="/ui/logout">
-<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-<p><button type="submit">Sign out</button></p>
-</form>
-</body>
-</html>
-`))
-
-func renderHTML(w http.ResponseWriter, status int, t *template.Template, data any) {
-	var buf bytes.Buffer
-	if err := t.Execute(&buf, data); err != nil {
-		front.WriteError(w, api.InternalError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
-	w.WriteHeader(status)
-	_, _ = w.Write(buf.Bytes())
 }
 
 // chanListener feeds handed-over connections into net/http.Server.

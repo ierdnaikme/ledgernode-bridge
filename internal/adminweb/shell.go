@@ -1,0 +1,124 @@
+package adminweb
+
+import (
+	"bytes"
+	"embed"
+	"html/template"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
+)
+
+// The admin page is server-rendered without scripts: one style sheet, inline icons, and forms that
+// post with the session's CSRF token.
+
+//go:embed templates/*.html
+var templateFS embed.FS
+
+//go:embed assets/style.css
+var styleCSS []byte
+
+const styleSheetPath = "/ui/assets/style.css"
+
+var pages = template.Must(template.New("").ParseFS(templateFS, "templates/*.html"))
+
+// pageData is what every signed-in page's template receives.
+type pageData struct {
+	Title     string
+	Nav       string // the key of the section the page belongs to
+	CSRFToken string
+	Error     string
+	Notice    string
+
+	IdleMinutes  int
+	TotalMinutes int
+
+	Page any // the page's own data
+}
+
+// section is one entry of the navigation.
+type section struct {
+	Nav   string
+	Path  string
+	Title string
+}
+
+// sections are the signed-in pages, in the navigation's order.
+var sections = []section{
+	{Nav: "status", Path: "/ui/", Title: "Status"},
+	{Nav: "eb", Path: "/ui/eb", Title: "Enable Banking"},
+	{Nav: "gc", Path: "/ui/gc", Title: "GoCardless"},
+	{Nav: "banks", Path: "/ui/banks", Title: "Banks"},
+	{Nav: "phone", Path: "/ui/phone", Title: "Phone"},
+	{Nav: "outbox", Path: "/ui/outbox", Title: "Outbox"},
+	{Nav: "settings", Path: "/ui/settings", Title: "Settings"},
+}
+
+// page starts a signed-in page's data from the request's session.
+func page(r *http.Request, nav, title string, data any) pageData {
+	p := pageData{Nav: nav, Title: title, Page: data}
+	if sess := SessionFrom(r.Context()); sess != nil {
+		p.CSRFToken = sess.CSRFToken
+		idle, total := sess.Work.Limits()
+		p.IdleMinutes, p.TotalMinutes = minutes(idle), minutes(total)
+	}
+	return p
+}
+
+func minutes(d time.Duration) int { return int(d / time.Minute) }
+
+// renderPage writes a signed-in page: the template named "page-<nav>" or name, inside the shell.
+func renderPage(w http.ResponseWriter, status int, name string, p pageData) {
+	render(w, status, name, p)
+}
+
+// render executes a named template into a buffer first, so a template error never sends half a page.
+func render(w http.ResponseWriter, status int, name string, data any) {
+	var buf bytes.Buffer
+	if err := pages.ExecuteTemplate(&buf, name, data); err != nil {
+		front.WriteError(w, api.InternalError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes())
+}
+
+// serveStyle serves the one style sheet. It needs no session: the sign-in page uses it too.
+func serveStyle(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(styleCSS)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(styleCSS)
+	}
+}
+
+// registerPages adds the signed-in pages. A page a later part of the program has not built yet shows
+// its title only.
+func (s *Server) registerPages() {
+	s.mux.HandleFunc("GET "+styleSheetPath, serveStyle)
+	built := map[string]http.HandlerFunc{
+		"status": s.statusPage,
+	}
+	for _, sec := range sections {
+		if sec.Path == "/ui/" {
+			continue // served by handleHome, which also answers the signed-out case
+		}
+		h, ok := built[sec.Nav]
+		if !ok {
+			h = emptyPage(sec)
+		}
+		s.Register("GET "+sec.Path, h)
+	}
+}
+
+func emptyPage(sec section) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		renderPage(w, http.StatusOK, "page-empty", page(r, sec.Nav, sec.Title, nil))
+	}
+}

@@ -1,0 +1,86 @@
+{{/* The admin page's shared chrome. Signed-in pages pass a pageData: Title, Nav (the key of the
+     current section), CSRFToken (for every form), Error and Notice, and Page (the page's own data). */}}
+
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Bridge</title>
+  <link rel="stylesheet" href="/ui/assets/style.css">
+</head>{{end}}
+
+{{define "brand"}}<a class="brand" href="/ui/"><span class="brand-mark">{{template "i-mark"}}</span><span class="brand-text"><span class="brand-name">Bridge</span><span class="brand-sub">Admin</span></span></a>{{end}}
+
+{{define "nav"}}<nav class="nav" aria-label="Admin">
+  <a href="/ui/"{{if eq .Nav "status"}} aria-current="page"{{end}}>{{template "i-overview"}}Status</a>
+  <a href="/ui/eb"{{if eq .Nav "eb"}} aria-current="page"{{end}}>{{template "i-shield"}}Enable Banking</a>
+  <a href="/ui/gc"{{if eq .Nav "gc"}} aria-current="page"{{end}}>{{template "i-shield"}}GoCardless</a>
+  <a href="/ui/banks"{{if eq .Nav "banks"}} aria-current="page"{{end}}>{{template "i-bank"}}Banks</a>
+  <a href="/ui/phone"{{if eq .Nav "phone"}} aria-current="page"{{end}}>{{template "i-phone"}}Phone</a>
+  <a href="/ui/outbox"{{if eq .Nav "outbox"}} aria-current="page"{{end}}>{{template "i-download"}}Outbox</a>
+  <a href="/ui/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>{{template "i-sliders"}}Settings</a>
+</nav>{{end}}
+
+{{define "signout"}}<form method="post" action="/ui/logout"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button class="outline block" type="submit">{{template "i-logout"}}Sign out</button></form>{{end}}
+
+{{define "signout-compact"}}<form method="post" action="/ui/logout"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button class="outline" type="submit">Sign out</button></form>{{end}}
+
+{{define "shell-open"}}{{template "head" .}}
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    {{template "brand" .}}
+    {{template "nav" .}}
+    <div class="sidebar-foot">
+      <p class="footnote">The vault stays open while you are signed in. It closes after {{.IdleMinutes}} idle minutes, and always within {{.TotalMinutes}}. Sign out when you're done.</p>
+      {{template "signout" .}}
+    </div>
+  </aside>
+  <div>
+    <header class="mobile-bar">
+      <div class="mobile-top">{{template "brand" .}}{{template "signout-compact" .}}</div>
+      {{template "nav" .}}
+    </header>
+    <main class="content">
+      {{template "flash" .}}
+{{end}}
+
+{{define "shell-close"}}
+    </main>
+  </div>
+</div>
+</body>
+</html>
+{{end}}
+
+{{define "page-head"}}<header class="page-head"><div><h1>{{.Title}}</h1></div></header>{{end}}
+
+{{define "flash"}}{{if .Error}}<div class="banner neg" role="alert">{{template "i-alert"}}<div class="banner-text"><span>{{.Error}}</span></div></div>{{end}}{{if .Notice}}<div class="banner ok" role="status">{{template "i-check"}}<div class="banner-text"><span>{{.Notice}}</span></div></div>{{end}}{{end}}
+
+{{define "solo-brand"}}<p class="solo-brand"><span class="brand-mark">{{template "i-mark"}}</span>Bridge</p>{{end}}
+
+{{/* Icons: 24-unit strokes in currentColor, sized by the stylesheet. Inline because the CSP
+     allows images from this origin only and the page serves one stylesheet and no sprites. */}}
+{{define "svg-open"}}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{{end}}
+{{define "i-mark"}}{{template "svg-open"}}<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/></svg>{{end}}
+{{define "i-overview"}}{{template "svg-open"}}<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>{{end}}
+{{define "i-bank"}}{{template "svg-open"}}<path d="M3 9.5L12 4l9 5.5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20.5h18"/></svg>{{end}}
+{{define "i-phone"}}{{template "svg-open"}}<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>{{end}}
+{{define "i-shield"}}{{template "svg-open"}}<path d="M12 3l7 3v5.5c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>{{end}}
+{{define "i-sliders"}}{{template "svg-open"}}<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>{{end}}
+{{define "i-key"}}{{template "svg-open"}}<circle cx="15" cy="9" r="4.5"/><path d="M11.8 12.2L4 20M7 17l2.2 2.2M9.4 14.6l1.6 1.6"/></svg>{{end}}
+{{define "i-logout"}}{{template "svg-open"}}<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>{{end}}
+{{define "i-lock"}}{{template "svg-open"}}<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>{{end}}
+{{define "i-check"}}{{template "svg-open"}}<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{end}}
+{{define "i-x"}}{{template "svg-open"}}<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>{{end}}
+{{define "i-alert"}}{{template "svg-open"}}<path d="M10.3 4.6L2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0z"/><path d="M12 10v4M12 17.2v.1"/></svg>{{end}}
+{{define "i-info"}}{{template "svg-open"}}<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></svg>{{end}}
+{{define "i-refresh"}}{{template "svg-open"}}<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>{{end}}
+{{define "i-chevron"}}{{template "svg-open"}}<path d="M6 9l6 6 6-6"/></svg>{{end}}
+{{define "i-chevron-right"}}{{template "svg-open"}}<path d="M9 6l6 6-6 6"/></svg>{{end}}
+{{define "i-plus"}}{{template "svg-open"}}<path d="M12 5v14M5 12h14"/></svg>{{end}}
+{{define "i-download"}}{{template "svg-open"}}<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>{{end}}
+{{define "i-external"}}{{template "svg-open"}}<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>{{end}}
+{{define "i-spinner"}}{{template "svg-open"}}<path d="M12 3a9 9 0 1 0 9 9"/></svg>{{end}}
+{{define "i-unlink"}}{{template "svg-open"}}<path d="M9 15l-1.5 1.5a3.5 3.5 0 0 1-5-5L5 9M15 9l1.5-1.5a3.5 3.5 0 0 1 5 5L19 15M8 4l1 2.5M4 8l2.5 1M16 20l-1-2.5M20 16l-2.5-1"/></svg>{{end}}

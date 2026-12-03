@@ -332,7 +332,7 @@ func soakAdminSignIn(ctx context.Context, addr, host, clientIP, pass string) err
 		if err != nil {
 			return err
 		}
-		if status != http.StatusOK || !strings.Contains(body, "Signed in.") {
+		if status != http.StatusOK || !strings.Contains(body, `action="/ui/logout"`) {
 			return fmt.Errorf("GET /ui/: status %d", status)
 		}
 		m = soakCSRFRE.FindStringSubmatch(body)
