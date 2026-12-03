@@ -27,6 +27,7 @@ linters:
           files:
             - "!$test"
             - "!**/internal/cmd/vectorgen/**"
+            - "!**/internal/cmd/fakephone/**"
             - "!**/internal/phonetest/**"
           deny:
             - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/specvec
@@ -45,11 +46,11 @@ linters:
       - path: internal/front/outbox_test.go
         linters:
           - bodyclose
-      # The crash harness works only in the directory its own flags name.
-      - path: internal/cmd/crashcheck/
+      # The crash harness and fake phone work only on paths their own flags name.
+      - path: internal/cmd/(crashcheck|fakephone)/
         linters:
           - gosec
-        text: "G703"
+        text: "G703|G704"
 
 formatters:
   enable:

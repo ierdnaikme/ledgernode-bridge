@@ -12,12 +12,14 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/commands"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
@@ -99,7 +101,7 @@ func controlDir() string {
 
 func testCommand(name string) bool { return strings.HasPrefix(name, "test-") }
 
-func addTestCommands(m map[string]control.Command) {
+func addTestCommands(m map[string]control.Command, env commands.Env) {
 	// test-echo asks for a line and a secret, says what it got (the secret's length only), then
 	// repeats lines until "quit".
 	m["test-echo"] = func(s *control.Session) int {
@@ -130,6 +132,35 @@ func addTestCommands(m map[string]control.Command) {
 		_ = s.Print("waiting\n")
 		<-s.Context().Done()
 		return 1
+	}
+	// test-install-bank installs a fakebank scenario's connection and account into the vault.
+	m["test-install-bank"] = func(s *control.Session) int {
+		scenario := fakebank.Small
+		if len(s.Args()) >= 2 {
+			scenario = fakebank.Scenario(s.Args()[1])
+		}
+		pass, err := s.AskSecret("Passphrase: ")
+		if err != nil {
+			return 1
+		}
+		defer clear(pass)
+		sess, err := vault.Open(s.Context(), env.Root, vault.Passphrase(pass), time.Now())
+		if err != nil {
+			_ = s.Print("open failed: %v\n", err)
+			return 1
+		}
+		inst, err := fakebank.Install(s.Context(), sess.DB().DB, scenario, fakebank.EnableBanking, time.Now())
+		closeErr := sess.Close()
+		if err != nil {
+			_ = s.Print("install failed: %v\n", err)
+			return 1
+		}
+		if closeErr != nil {
+			_ = s.Print("close failed: %v\n", closeErr)
+			return 1
+		}
+		_ = s.Print("installed %s account=%s\n", scenario, inst.AccountKey)
+		return 0
 	}
 }
 

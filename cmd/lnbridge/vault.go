@@ -89,6 +89,6 @@ func commandsOf(env commands.Env) map[string]control.Command {
 		"accept-copy":      commands.AcceptCopy(env),
 		"reset":            commands.Reset(env),
 	}
-	addTestCommands(m)
+	addTestCommands(m, env)
 	return m
 }
