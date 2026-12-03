@@ -10,6 +10,7 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/banking"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/keys"
 )
 
@@ -53,4 +54,14 @@ func New(db *sql.DB, cfg Config) (*Set, error) {
 		return nil, err
 	}
 	return &Set{EnableBanking: ebs, Lifecycle: lifecycle}, nil
+}
+
+// Sources are the transaction sources a sync fetches from, on the open vault's database. GoCardless
+// has none yet.
+func Sources(db *sql.DB, cfg Config) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
+	set, err := New(db, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	return set.EnableBanking, nil, nil
 }

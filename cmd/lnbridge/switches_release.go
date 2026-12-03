@@ -3,9 +3,14 @@
 package main
 
 import (
+	"database/sql"
+	"time"
+
 	"github.com/ierdnaikme/ledgernode-bridge/internal/commands"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
@@ -24,5 +29,12 @@ func listenAddrs() front.Addrs { return front.DefaultAddrs }
 
 func dataRoot() vaultfs.Root { return vaultfs.Default }
 
-// banks has no providers in this build: they come with the admin pages that connect banks.
-func banks() vaultproc.Banks { return nil }
+// banks are the real providers, reached at their own addresses.
+func banks(phoneHost string) vaultproc.Banks {
+	return func(db *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
+		return providers.Sources(db, providerConfig(phoneHost))
+	}
+}
+
+// providerConfig is how this build reaches the providers.
+func providerConfig(phoneHost string) providers.Config { return providers.Config{PhoneHost: phoneHost} }

@@ -23,8 +23,41 @@ type Server struct {
 	srv *httptest.Server
 
 	mu       sync.Mutex
-	apps     map[string]*app // by application id
-	requests []string        // "METHOD /path" of every request
+	apps     map[string]*app     // by application id
+	sessions map[string]*session // by session id
+	accounts map[string]*Account // by uid
+	failures map[string]failure  // by path prefix
+	requests []string            // "METHOD /path" of every request
+}
+
+// Account is an account the fake bank holds: what a session lists, its rows and its balance.
+type Account struct {
+	UID      string
+	Name     string
+	Currency string
+	IBAN     string
+	Rows     []Row
+	Balance  string // the closing booked balance, signed; "" has none
+}
+
+// Row is one booked transaction.
+type Row struct {
+	Reference  string
+	Date       string // YYYY-MM-DD
+	Amount     string // unsigned decimal
+	Debit      bool
+	Payee      string
+	Remittance []string
+}
+
+type session struct {
+	accounts   []string
+	validUntil string
+}
+
+type failure struct {
+	status int
+	body   string
 }
 
 type app struct {
@@ -35,9 +68,13 @@ type app struct {
 
 // New starts a fake. Close it when done.
 func New() *Server {
-	s := &Server{apps: map[string]*app{}}
+	s := &Server{apps: map[string]*app{}, sessions: map[string]*session{}, accounts: map[string]*Account{},
+		failures: map[string]failure{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /application", s.application)
+	mux.HandleFunc("GET /sessions/{id}", s.sessionDetails)
+	mux.HandleFunc("GET /accounts/{uid}/transactions", s.transactions)
+	mux.HandleFunc("GET /accounts/{uid}/balances", s.balances)
 	s.srv = httptest.NewServer(s.record(mux))
 	return s
 }
@@ -76,11 +113,70 @@ func (s *Server) Requests() []string {
 	return append([]string(nil), s.requests...)
 }
 
+// AddSession makes a session that shares the accounts, as a completed authorization would.
+func (s *Server) AddSession(id, validUntil string, accounts ...*Account) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sess := &session{validUntil: validUntil}
+	for _, a := range accounts {
+		s.accounts[a.UID] = a
+		sess.accounts = append(sess.accounts, a.UID)
+	}
+	s.sessions[id] = sess
+}
+
+// SetRows replaces an account's rows.
+func (s *Server) SetRows(uid string, rows ...Row) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a := s.accounts[uid]; a != nil {
+		a.Rows = rows
+	}
+}
+
+// Fail makes every request whose path starts with prefix answer status with body, until Heal.
+func (s *Server) Fail(prefix string, status int, body string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failures[prefix] = failure{status: status, body: body}
+}
+
+// Heal ends every Fail.
+func (s *Server) Heal() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.failures)
+}
+
+// Count returns how many requests so far were "METHOD /path" with the given prefix.
+func (s *Server) Count(prefix string) int {
+	n := 0
+	for _, r := range s.Requests() {
+		if strings.HasPrefix(r, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *Server) record(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.requests = append(s.requests, r.Method+" "+r.URL.Path)
+		var f *failure
+		for prefix, v := range s.failures {
+			if strings.HasPrefix(r.URL.Path, prefix) {
+				f = &v
+				break
+			}
+		}
 		s.mu.Unlock()
+		if f != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(f.status)
+			_, _ = w.Write([]byte(f.body))
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -125,6 +221,85 @@ func (s *Server) application(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"name": "Example application", "environment": "SANDBOX",
 		"active": a.active, "redirect_urls": a.redirects})
+}
+
+func accountJSON(a *Account) map[string]any {
+	return map[string]any{"uid": a.UID, "name": a.Name, "currency": a.Currency, "account_id": map[string]any{"iban": a.IBAN}}
+}
+
+func (s *Server) sessionDetails(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.authorize(w, r); !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sess := s.sessions[r.PathValue("id")]
+	if sess == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "NOT_FOUND"})
+		return
+	}
+	data := []map[string]any{}
+	for _, uid := range sess.accounts {
+		data = append(data, accountJSON(s.accounts[uid]))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "AUTHORIZED", "accounts": sess.accounts, "accounts_data": data,
+		"access": map[string]any{"valid_until": sess.validUntil}})
+}
+
+func (s *Server) account(w http.ResponseWriter, r *http.Request) (*Account, bool) {
+	if _, ok := s.authorize(w, r); !ok {
+		return nil, false
+	}
+	s.mu.Lock()
+	a := s.accounts[r.PathValue("uid")]
+	s.mu.Unlock()
+	if a == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "NOT_FOUND"})
+		return nil, false
+	}
+	return a, true
+}
+
+func (s *Server) transactions(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.account(w, r)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	rows := append([]Row(nil), a.Rows...)
+	s.mu.Unlock()
+	out := []map[string]any{}
+	for _, row := range rows {
+		indicator, party := "CRDT", "debtor"
+		if row.Debit {
+			indicator, party = "DBIT", "creditor"
+		}
+		t := map[string]any{"entry_reference": row.Reference, "transaction_amount": map[string]string{"amount": row.Amount,
+			"currency": a.Currency}, "credit_debit_indicator": indicator, "status": "BOOK", "booking_date": row.Date,
+			"value_date": row.Date, "remittance_information": row.Remittance}
+		if row.Payee != "" {
+			t[party] = map[string]string{"name": row.Payee}
+		}
+		out = append(out, t)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"transactions": out})
+}
+
+func (s *Server) balances(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.account(w, r)
+	if !ok {
+		return
+	}
+	out := []map[string]any{}
+	if a.Balance != "" {
+		amount, indicator := a.Balance, "CRDT"
+		if rest, neg := strings.CutPrefix(amount, "-"); neg {
+			amount, indicator = rest, "DBIT"
+		}
+		out = append(out, map[string]any{"balance_type": "CLBD", "balance_amount": map[string]string{"amount": amount,
+			"currency": a.Currency}, "credit_debit_indicator": indicator, "reference_date": "2026-12-01"})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"balances": out})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

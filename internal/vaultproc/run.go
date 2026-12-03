@@ -2,6 +2,7 @@ package vaultproc
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"slices"
@@ -15,9 +16,9 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 )
 
-// Banks returns the transaction sources a sync fetches from. A build without providers returns nil
-// sources and has no connections to use them for.
-type Banks func(now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource)
+// Banks returns the transaction sources a sync fetches from, built on the open vault's database, where
+// the providers' keys and secrets are. A nil source fails its connections' attempts as not configured.
+type Banks func(db *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error)
 
 // SyncConfig is what running a sync needs besides the job.
 type SyncConfig struct {
@@ -68,7 +69,9 @@ func NewRunner(cfg SyncConfig) Runner {
 		var eb fetch.TransactionSource
 		var gc fetch.GoCardlessSource
 		if cfg.Banks != nil {
-			eb, gc = cfg.Banks(now())
+			if eb, gc, err = cfg.Banks(s.DB().DB, now()); err != nil {
+				return fail("providers", err)
+			}
 		}
 		out, err := s.Fetch(ctx, vault.FetchConfig{EnableBanking: eb, GoCardless: gc, Recipient: job.Recipient,
 			Deadline: job.Deadline, Now: now})

@@ -4,6 +4,7 @@ package vaultproc
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -33,12 +34,12 @@ func (v *pairedVault) install(t *testing.T, scenario fakebank.Scenario, provider
 
 func (v *pairedVault) run(t *testing.T, ctx context.Context, scenario fakebank.Scenario) Result {
 	t.Helper()
-	run := NewRunner(SyncConfig{Root: v.root, BridgeVersion: "1.0.0-test", Banks: func(now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource) {
+	run := NewRunner(SyncConfig{Root: v.root, BridgeVersion: "1.0.0-test", Banks: func(_ *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
 		b, err := fakebank.New(scenario, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return b.EnableBanking(), b.GoCardless()
+		return b.EnableBanking(), b.GoCardless(), nil
 	}})
 	return run(ctx, Job{ID: wire.NewUUID(), Recipient: v.tp.RecipientID, Credential: append([]byte(nil), v.tp.Credential...),
 		AppVersion: "1.0.0 (1)", Deadline: time.Now().Add(api.ProcessingLimit)})

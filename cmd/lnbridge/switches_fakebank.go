@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/binary"
 	"os"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
@@ -34,6 +36,8 @@ import (
 //   - LNB_TEST_CONTROL_DIR puts the control socket in another directory, and LNB_TEST_LISTEN=any
 //     makes front listen on free ports of 127.0.0.1, so tests can run side by side.
 //   - LNB_TEST_DATA and LNB_TEST_IDENTITY put /data and /identity elsewhere.
+//   - LNB_TEST_EB_API names a fake of Enable Banking's API: syncs and the admin page then use the real
+//     provider clients against it instead of the fake bank.
 //   - LNB_TEST_SCENARIO names the fake bank's scenario a sync fetches from (default small). While the
 //     file LNB_TEST_SLOW_FILE names exists, each fetch of an account's rows waits for it to go.
 //   - The terminal commands test-echo and test-wait exist for the control socket's tests.
@@ -182,19 +186,32 @@ func dataRoot() vaultfs.Root {
 	return r
 }
 
-func banks() vaultproc.Banks {
+// banks are the fake bank's scenario, or, when LNB_TEST_EB_API names a fake of Enable Banking's API,
+// the real provider clients against it.
+func banks(phoneHost string) vaultproc.Banks {
+	if os.Getenv("LNB_TEST_EB_API") != "" {
+		return func(db *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
+			return providers.Sources(db, providerConfig(phoneHost))
+		}
+	}
 	scenario := fakebank.Scenario(os.Getenv("LNB_TEST_SCENARIO"))
 	if scenario == "" {
 		scenario = fakebank.Small
 	}
 	slow := os.Getenv("LNB_TEST_SLOW_FILE")
-	return func(now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource) {
+	return func(_ *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
 		b, err := fakebank.New(scenario, now)
 		if err != nil {
-			panic(err)
+			return nil, nil, err
 		}
-		return slowSource{src: b.EnableBanking(), file: slow}, b.GoCardless()
+		return slowSource{src: b.EnableBanking(), file: slow}, b.GoCardless(), nil
 	}
+}
+
+// providerConfig is how this build reaches the providers: LNB_TEST_EB_API, when set, names a fake of
+// Enable Banking's API.
+func providerConfig(phoneHost string) providers.Config {
+	return providers.Config{PhoneHost: phoneHost, EnableBankingAPI: os.Getenv("LNB_TEST_EB_API")}
 }
 
 // slowSource waits while a file exists, so a test can stop a vault process in the middle of a fetch.
