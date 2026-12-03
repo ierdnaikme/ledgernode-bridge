@@ -90,6 +90,24 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/cmd/crashcheck` | kill, I/O-error, full-disk and power-cut harness | storage.md 8 |
 | `internal/specvec`, `internal/cmd/vectorgen` | the reference code that generates `spec/vectors/` | |
 
+## Deployment
+
+`deploy/compose.yaml` runs the core, which has no profile and always runs, and one ingress chosen by
+`COMPOSE_PROFILES`: `tailscale` (Serve, configured by `deploy/tailscale/serve.json`), `cloudflare` (`cloudflared`)
+or `caddy` (`deploy/caddy/Caddyfile`). They share one private network; only Caddy publishes host ports.
+`deploy/compose.loopback.yaml` adds the SSH-tunnel port. `deploy/compose_test.go` parses these files and checks
+every rule of `spec/operations.md` 1 and 5, each with a change that must fail it. The files named
+`compose.test*.yaml` are overlays for tests only.
+
+| Script | Does |
+|---|---|
+| `scripts/check-host.sh` | checks an installation's `.env`, Docker, swap and the running containers; never prints a token |
+| `scripts/test-ingress.sh` | Caddy's reading of the Caddyfile, the SSH-tunnel port, and Caddy's log after failed callbacks |
+| `scripts/e2e.sh [--profile caddy]` | the end-to-end failure scenarios, beside the core or through Caddy |
+| `scripts/owner-run.sh` | a profile with its real ingress, the fake bank and the fake phone, on an owner's machine |
+
+`docs/guide/` is for people who run Bridge; a test checks that every command it names exists.
+
 ## Two implementations of the protocol
 
 `internal/specvec` is the reference code that writes the test vectors. The program never imports it: the
