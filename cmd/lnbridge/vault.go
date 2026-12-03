@@ -85,6 +85,9 @@ func commandsOf(env commands.Env) map[string]control.Command {
 		"rotate":           commands.Rotate(env),
 		"recovery-code":    commands.RecoveryCode(env),
 		"reset-passphrase": commands.ResetPassphrase(env),
+		"rollback":         commands.Rollback(env),
+		"accept-copy":      commands.AcceptCopy(env),
+		"reset":            commands.Reset(env),
 	}
 	addTestCommands(m)
 	return m

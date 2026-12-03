@@ -269,7 +269,7 @@ func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time
 		return nil, err
 	}
 	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: slotID, lock: lock}
-	if err := s.openDatabase(ctx); err != nil {
+	if err := s.openDatabase(ctx, now); err != nil {
 		wire.Wipe(rootKey)
 		lock.release()
 		return nil, err
@@ -372,14 +372,24 @@ func openRoot(g *gate.Gate, cred Credential) ([]byte, wire.UUID, error) {
 	return rootKey, slot.ID, nil
 }
 
-func (s *Session) openDatabase(ctx context.Context) error {
+func (s *Session) openDatabase(ctx context.Context, now time.Time) error {
 	key := deriveStorageKey(s.rootKey, s.gate)
+	defer wire.Wipe(key[:])
 	db, err := sqlcipher.Open(ctx, s.root.DatabasePath(s.pointer.Current), key)
-	wire.Wipe(key[:])
 	if err != nil {
 		return err
 	}
-	if err := s.checkDatabase(ctx, db); err != nil {
+	err = s.checkDatabase(ctx, db)
+	if errors.Is(err, ErrNeedsMigration) {
+		migrated, merr := s.migrateToNewGeneration(ctx, db, key, now)
+		if merr != nil {
+			_ = db.Close()
+			return merr
+		}
+		s.db = migrated
+		return nil
+	}
+	if err != nil {
 		_ = db.Close()
 		return err
 	}

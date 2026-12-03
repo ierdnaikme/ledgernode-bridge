@@ -52,11 +52,12 @@ var compiled = []Migration{
 
 // Migrations returns a copy of the compiled migrations, in order.
 func Migrations() []Migration {
-	return append([]Migration(nil), compiled...)
+	m := activeMigrations()
+	return append([]Migration(nil), m...)
 }
 
 // Latest is the version a fully migrated database has.
-func Latest() int { return len(compiled) }
+func Latest() int { return len(activeMigrations()) }
 
 const ledgerSQL = `CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY CHECK(version >= 1),
@@ -78,13 +79,13 @@ func Version(ctx context.Context, db *sql.DB) (int, error) {
 		return 0, nil
 	}
 
-	return verifyLedger(ctx, db, compiled)
+	return verifyLedger(ctx, db, activeMigrations())
 }
 
 // Migrate applies every compiled migration the database lacks, each in its own transaction with its
 // ledger row. It refuses a newer or a different schema before it changes anything.
 func Migrate(ctx context.Context, db *sql.DB, now time.Time) error {
-	return migrate(ctx, db, compiled, now)
+	return migrate(ctx, db, activeMigrations(), now)
 }
 
 func migrate(ctx context.Context, db *sql.DB, list []Migration, now time.Time) error {

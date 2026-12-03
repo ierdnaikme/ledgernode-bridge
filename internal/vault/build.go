@@ -101,6 +101,10 @@ func (s *Session) Build(ctx context.Context, recipient wire.UUID, bridgeVersion 
 	if err := outbox.WriteManifest(ctx, s.db, s.root, s.gate.ConnectorID, recipient, bankKey); err != nil {
 		return out, err
 	}
+	// The first delivery after an upgrade ends keeping the previous generation (spec/storage.md, section 7).
+	if err := s.endKeep(); err != nil {
+		return out, err
+	}
 	return out, s.gateAfterCut(ctx, out.Cut)
 }
 
