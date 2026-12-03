@@ -57,6 +57,9 @@ type Supervisor struct {
 	OnMessage func(link.Message)
 	// OnExit runs after a vault process ended, with what Wait returned.
 	OnExit func(error)
+	// OnRequest answers a request the vault process sends front (Server.Ask). It runs on the reading
+	// goroutine, so it answers at once. Without it, requests are refused.
+	OnRequest func(link.Message) link.Message
 
 	mu     sync.Mutex
 	cur    *proc
@@ -207,6 +210,16 @@ func (s *Supervisor) read(p *proc) {
 			return
 		}
 		switch {
+		case m.ID&AskBit != 0:
+			answer := link.Message{Kind: KindError, Body: []byte("front takes no requests")}
+			if s.OnRequest != nil {
+				answer = s.OnRequest(m)
+			}
+			closeFile(m)
+			answer.ID = m.ID
+			if err := p.p.Link.Send(answer); err != nil && s.log != nil {
+				s.log.Printf("link: %v", err)
+			}
 		case m.ID != 0:
 			closeFile(m)
 			s.mu.Lock()

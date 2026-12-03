@@ -21,6 +21,10 @@ const (
 	KindError   = "error"   // answer: refused; the body says why
 )
 
+// AskBit marks the id of a request the vault process sends front, and of front's answer, so that
+// they never meet the ids front chooses for its own requests.
+const AskBit = uint64(1) << 63
+
 // Handler answers one request. It runs on the server's only receiving goroutine, so it answers at
 // once and starts long work (a sync, a command) on its own goroutine, holding a Work. A request's
 // file, if any, belongs to the handler.
@@ -34,15 +38,84 @@ type Server struct {
 	log      *log.Logger
 	version  string
 	handlers map[string]Handler
+
+	mu      sync.Mutex
+	nextAsk uint64
+	asks    map[uint64]chan link.Message
 }
+
+// ErrLinkClosed answers an Ask whose link closed first.
+var ErrLinkClosed = errors.New("vaultproc: the link to front closed")
 
 // NewServer returns a server for the vault process. version is the build's, for hello.
 func NewServer(l *link.Link, life *Life, version string, logger *log.Logger) *Server {
-	return &Server{link: l, life: life, log: logger, version: version, handlers: map[string]Handler{}}
+	return &Server{link: l, life: life, log: logger, version: version, handlers: map[string]Handler{},
+		asks: map[uint64]chan link.Message{}}
 }
 
 // Handle sets the handler of a kind of request.
 func (s *Server) Handle(kind string, h Handler) { s.handlers[kind] = h }
+
+// Ask sends front a request and waits for its answer. Front's limits live there: the vault process
+// asks, for instance, whether a client may try to sign in.
+func (s *Server) Ask(ctx context.Context, m link.Message) (link.Message, error) {
+	s.mu.Lock()
+	if s.asks == nil {
+		s.mu.Unlock()
+		return link.Message{}, ErrLinkClosed
+	}
+	s.nextAsk++
+	m.ID = AskBit | s.nextAsk
+	answer := make(chan link.Message, 1)
+	s.asks[m.ID] = answer
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.asks, m.ID)
+		s.mu.Unlock()
+	}()
+	if err := s.link.Send(m); err != nil {
+		return link.Message{}, err
+	}
+	select {
+	case a, ok := <-answer:
+		if !ok {
+			return link.Message{}, ErrLinkClosed
+		}
+		return a, nil
+	case <-ctx.Done():
+		return link.Message{}, context.Cause(ctx)
+	}
+}
+
+// Notify tells front something it doesn't answer.
+func (s *Server) Notify(kind string, body []byte) error {
+	return s.link.Send(link.Message{Kind: kind, Body: body})
+}
+
+// endAsks fails every waiting Ask: the link is gone.
+func (s *Server) endAsks() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.asks {
+		close(c)
+	}
+	s.asks = nil
+}
+
+// answerAsk delivers front's answer to an Ask.
+func (s *Server) answerAsk(m link.Message) {
+	closeFile(m)
+	s.mu.Lock()
+	c := s.asks[m.ID]
+	if c != nil {
+		delete(s.asks, m.ID)
+	}
+	s.mu.Unlock()
+	if c != nil {
+		c <- m
+	}
+}
 
 // Serve answers requests until front lets the process exit, front closes the link, or ctx ends. It
 // returns nil when the process should exit normally.
@@ -54,6 +127,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		// Unblock the receiving goroutine: the process is done with the link.
 		_ = s.link.Close()
 		wg.Wait()
+		s.endAsks()
 	}()
 	wg.Go(func() { s.life.Watch(ctx) })
 	wg.Go(func() {
@@ -96,6 +170,10 @@ func (s *Server) Serve(ctx context.Context) error {
 		}
 		if r.err != nil {
 			return r.err
+		}
+		if r.m.ID&AskBit != 0 {
+			s.answerAsk(r.m)
+			continue
 		}
 		if exit := s.handle(r.m); exit {
 			return nil

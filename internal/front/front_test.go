@@ -537,3 +537,34 @@ func TestNoRequestHeaderInLog(t *testing.T) {
 		t.Fatalf("a request header reached the log: %q", logged)
 	}
 }
+
+// An admin connection refused by a limit is answered 429 with Retry-After, by front.
+func TestAdminLimitAnswer(t *testing.T) {
+	t.Parallel()
+	s := settings(t, Caddy)
+	f := &Front{Settings: s, Phone: PhoneHandler(s, echoRoutes(), nil), Admin: func(context.Context, *os.File, Port) error {
+		return &Refused{RetryAfter: 2500 * time.Millisecond}
+	}}
+	lns, err := f.Listen(Addrs{Phone: "127.0.0.1:0", Admin: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = f.Serve(ctx, lns) }()
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", f.Addr(AdminPort).String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	_, _ = io.WriteString(conn, "GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "3" || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	}
+}

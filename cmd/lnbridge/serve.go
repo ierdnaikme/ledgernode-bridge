@@ -15,6 +15,7 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
@@ -44,8 +45,19 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("the vault process doesn't start: %v", err)
 		return 1
 	}
+	lim := limits.New(nil)
 	sv := vaultproc.NewSupervisor(vaultproc.ProgramStarter(exe, nil), logger)
+	sv.OnRequest = lim.OnVaultRequest
+	sv.OnMessage = func(m link.Message) {
+		if m.File != nil {
+			_ = m.File.Close()
+		}
+		if !lim.OnVaultMessage(m) {
+			logger.Printf("the vault process sent %q, which front doesn't know", m.Kind)
+		}
+	}
 	sv.OnExit = func(err error) {
+		lim.AdminProcessEnded()
 		if err != nil {
 			logger.Printf("the vault process ended: %v", err)
 			return
@@ -54,8 +66,8 @@ func serveMain(stderr io.Writer) int {
 	}
 	f := &front.Front{
 		Settings: settings,
-		Phone:    front.PhoneHandler(settings, front.Routes(), nil),
-		Admin:    handOverAdmin(sv),
+		Phone:    front.PhoneHandler(settings, front.Routes(), lim.PhoneGate(nil)),
+		Admin:    handOverAdmin(sv, lim),
 		Log:      logger,
 	}
 	lns, err := f.Listen(listenAddrs())
@@ -97,17 +109,21 @@ func serveMain(stderr io.Writer) int {
 // kindAdmin hands an admin connection to the vault process; the body names the port.
 const kindAdmin = "admin"
 
-// handOverAdmin passes an admin connection, unread, to the vault process.
-func handOverAdmin(sv *vaultproc.Supervisor) front.AdminHandover {
+// handOverAdmin passes an admin connection, unread, to the vault process, within the limits on
+// connections held at once and on processes started for the page.
+func handOverAdmin(sv *vaultproc.Supervisor, lim *limits.Limits) front.AdminHandover {
 	return func(ctx context.Context, conn *os.File, port front.Port) error {
-		m, err := sv.Call(ctx, link.Message{Kind: kindAdmin, Body: []byte(strconv.Itoa(int(port))), File: conn}, true)
-		if err != nil {
+		if err := lim.AdmitAdmin(!sv.Running()); err != nil {
 			return err
 		}
-		if m.Kind != kindAdmin {
-			return fmt.Errorf("the vault process answered %q: %s", m.Kind, m.Body)
+		m, err := sv.Call(ctx, link.Message{Kind: kindAdmin, Body: []byte(strconv.Itoa(int(port))), File: conn}, true)
+		if err == nil && m.Kind != kindAdmin {
+			err = fmt.Errorf("the vault process answered %q: %s", m.Kind, m.Body)
 		}
-		return nil
+		if err != nil {
+			lim.AdminUndo()
+		}
+		return err
 	}
 }
 

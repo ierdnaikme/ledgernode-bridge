@@ -66,3 +66,33 @@ func TestServeHealthAndAdminWithoutPage(t *testing.T) {
 	}
 	log.waitFor(t, "the vault process ended", 1)
 }
+
+// The limits stand in front of every route: the 31st request a minute from one address is refused.
+func TestServeLimitsStrangers(t *testing.T) {
+	t.Parallel()
+	_, log := startServe(t)
+	addr := portAddr(t, log, "8787")
+	status := func() int {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/v1/outbox", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "bridge.example.com"
+		req.Header.Set("X-Forwarded-For", "192.0.2.77")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	for i := range 30 {
+		// The route isn't built yet, which answers 503; the limit is what this test is about.
+		if s := status(); s != 503 {
+			t.Fatalf("request %d: %d", i+1, s)
+		}
+	}
+	if s := status(); s != 429 {
+		t.Fatalf("31st: %d", s)
+	}
+}

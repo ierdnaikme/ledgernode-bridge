@@ -19,7 +19,9 @@ Bridge is one binary, `lnbridge`, started without a shell.
   no request is on its way to it, so a request that races the end is answered by the next process.
 
 Front hands admin-page connections (ports 8788 and 8789) and terminal-command connections to the vault
-process unread, as file descriptors. `status`, `revoke-phone` and `backup` need no key and run in the
+process unread, as file descriptors. Front keeps every limit's count (`internal/limits`), including the
+failed admin sign-ins that the vault process reports and asks about over the link, since a vault process
+forgets everything when it exits. `status`, `revoke-phone` and `backup` need no key and run in the
 terminal command's own process.
 
 Every other subcommand of `lnbridge` is a terminal command that talks to the running container through a

@@ -331,3 +331,37 @@ func TestExitRefusedWhileWorkRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The vault process asks front, and front answers with OnRequest.
+func TestAskFront(t *testing.T) {
+	t.Parallel()
+	var server *Server
+	ready := make(chan struct{})
+	sv, _ := newSupervisor(t, func(s *Server, life *Life) {
+		server = s
+		s.Handle("hold", func(link.Message) link.Message {
+			if _, err := life.Begin(KindAdmin, "hold"); err != nil {
+				return Refuse(err)
+			}
+			close(ready)
+			return link.Message{Kind: "hold"}
+		})
+	})
+	sv.OnRequest = func(m link.Message) link.Message {
+		return link.Message{Kind: "answer", Body: append([]byte("front got "), m.Body...)}
+	}
+	call(t, sv, "hold", "")
+	<-ready
+	a, err := server.Ask(t.Context(), link.Message{Kind: "question", Body: []byte("x")})
+	if err != nil || a.Kind != "answer" || string(a.Body) != "front got x" {
+		t.Fatalf("ask: %+v, %v", a, err)
+	}
+	// Front's own requests keep working beside the vault process's.
+	if m := call(t, sv, KindHello, ""); m.Kind != KindHello || string(m.Body) != "test" {
+		t.Fatalf("front's call: %+v", m)
+	}
+	sv.Stop()
+	if _, err := server.Ask(t.Context(), link.Message{Kind: "question"}); err == nil {
+		t.Fatal("asked over a closed link")
+	}
+}

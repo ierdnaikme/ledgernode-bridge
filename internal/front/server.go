@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -38,6 +39,12 @@ var DefaultAddrs = Addrs{Phone: ":8787", Admin: ":8788", AdminLoopback: ":8789"}
 // The file is the caller's copy, closed after it returns. On an error front answers the connection
 // itself.
 type AdminHandover func(ctx context.Context, conn *os.File, port Port) error
+
+// Refused is an AdminHandover error for a limit (spec/api.md, section 6): front answers 429 with
+// Retry-After instead of handing the connection over.
+type Refused struct{ RetryAfter time.Duration }
+
+func (r *Refused) Error() string { return "an admin limit is reached" }
 
 // Front is the always-on server.
 type Front struct {
@@ -162,13 +169,17 @@ func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
 		_ = conn.Close()
 		return
 	}
+	var refused *Refused
+	if errors.As(err, &refused) {
+		f.answerSelf(conn, tooManyPage(refused.RetryAfter))
+		return
+	}
 	f.logf("admin port %d: %v", port, err)
-	f.answerSelf(conn)
+	f.answerSelf(conn, f.Unavailable)
 }
 
 // answerSelf answers one request on a connection front kept, and closes it.
-func (f *Front) answerSelf(conn net.Conn) {
-	h := f.Unavailable
+func (f *Front) answerSelf(conn net.Conn, h http.Handler) {
 	if h == nil {
 		h = http.HandlerFunc(unavailablePage)
 	}
@@ -192,6 +203,18 @@ func unavailablePage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	_, _ = w.Write([]byte(body))
+}
+
+// tooManyPage is front's own answer on an admin port when a limit is reached.
+func tooManyPage(wait time.Duration) http.Handler {
+	secs := max(int((wait+time.Second-1)/time.Second), 1)
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		SetHeaders(w.Header())
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = fmt.Fprintf(w, "<!doctype html><title>Bridge</title><p>Too many requests. Try again in %d seconds.</p>\n", secs)
+	})
 }
 
 func (f *Front) logf(format string, a ...any) {
