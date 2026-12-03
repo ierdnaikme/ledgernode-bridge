@@ -60,6 +60,25 @@ func TestAccessConfirmed(t *testing.T) {
 	}
 }
 
+func TestGoCardlessSandbox(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		profile, value string
+		on             bool
+	}{
+		{"caddy", "", false},
+		{"caddy", "0", false},
+		{"caddy", "1", true},
+		{"cloudflare", "1", true},
+	} {
+		s, err := SettingsFrom(env(map[string]string{EnvProfile: c.profile, EnvPhoneHost: "bridge.example.com",
+			EnvAdminHost: "bridge-admin.example.com", EnvGCSandbox: c.value}))
+		if err != nil || s.GoCardlessSandbox != c.on {
+			t.Errorf("%s with %q: on %v, want %v (%v)", c.profile, c.value, s.GoCardlessSandbox, c.on, err)
+		}
+	}
+}
+
 func TestSettings(t *testing.T) {
 	t.Parallel()
 	good := map[string]string{EnvProfile: "cloudflare", EnvPhoneHost: "bridge.example.com", EnvAdminHost: "bridge-admin.example.com", EnvAdminLoopback: "1"}
@@ -95,6 +114,8 @@ func TestSettings(t *testing.T) {
 		"tailscale other port": with(ts, EnvAdminHost, "bridge.example.ts.net:443"),
 		"tailscale loopback":   with(ts, EnvAdminLoopback, "1"),
 		"access yes":           with(good, EnvAccess, "yes"),
+		"gc sandbox yes":       with(good, EnvGCSandbox, "yes"),
+		"gc sandbox true":      with(good, EnvGCSandbox, "true"),
 	} {
 		if _, err := SettingsFrom(env(m)); err == nil {
 			t.Errorf("%s: accepted", name)

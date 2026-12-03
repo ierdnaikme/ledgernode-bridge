@@ -40,6 +40,7 @@ memory limit and memory-plus-swap limit are equal. Images are pinned by digest a
 | `TS_AUTHKEY` | | `tailscale` only |
 | `TUNNEL_TOKEN` | | `cloudflare` only |
 | `LNB_ACCESS_CONFIRMED` | `1` | `cloudflare` only: `1` says Cloudflare Access stands in front of `LNB_ADMIN_HOST`. Until it is set, `status` and the status page warn. Other profiles ignore it |
+| `LNB_GOCARDLESS_SANDBOX` | `0` | for testing: `1` lists GoCardless's synthetic bank, country `XX`, and lets it be connected. `check-host.sh`, `status` and the status page warn while it is on |
 
 With `cloudflare`, use names one level below your domain, such as `bridge.example.com` and
 `bridge-admin.example.com`: Cloudflare's free certificate covers one level. Every other setting, such as the admin

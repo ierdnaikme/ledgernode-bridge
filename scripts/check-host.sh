@@ -87,6 +87,7 @@ phone="$(setting LNB_PHONE_HOST)"
 admin="$(setting LNB_ADMIN_HOST)"
 compose_file="$(setting COMPOSE_FILE)"
 access="$(setting LNB_ACCESS_CONFIRMED)"
+gc_sandbox="$(setting LNB_GOCARDLESS_SANDBOX)"
 
 case "${profile}" in
   caddy | cloudflare | tailscale) pass "LNB_PROFILE is ${profile}" ;;
@@ -167,6 +168,12 @@ esac
 case "${access}" in
   "" | 0 | 1) ;;
   *) fail "LNB_ACCESS_CONFIRMED must be 0 or 1" ;;
+esac
+
+case "${gc_sandbox}" in
+  "" | 0) ;;
+  1) warn "LNB_GOCARDLESS_SANDBOX=1 lists GoCardless's synthetic bank: it is for testing; remove it before you connect real banks" ;;
+  *) fail "LNB_GOCARDLESS_SANDBOX must be 0 or 1" ;;
 esac
 
 tunnel_token="$(setting TUNNEL_TOKEN)"

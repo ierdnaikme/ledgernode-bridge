@@ -198,6 +198,32 @@ func TestServeStatusRevokeAndRotate(t *testing.T) {
 	}
 }
 
+// `status` warns while the GoCardless sandbox is on, and says nothing of it otherwise.
+func TestStatusWarnsWhileTheGoCardlessSandboxIsOn(t *testing.T) {
+	t.Parallel()
+	base := []string{
+		"LNB_TEST_DATA=" + t.TempDir(),
+		"LNB_TEST_IDENTITY=" + t.TempDir(),
+		"LNB_TEST_CONTROL_DIR=" + t.TempDir(),
+		"LNB_PROFILE=caddy",
+		"LNB_PHONE_HOST=bridge.example.com",
+		"LNB_ADMIN_HOST=bridge-admin.example.com",
+	}
+	for _, c := range []struct {
+		env  []string
+		warn bool
+	}{
+		{nil, false},
+		{[]string{"LNB_GOCARDLESS_SANDBOX=0"}, false},
+		{[]string{"LNB_GOCARDLESS_SANDBOX=1"}, true},
+	} {
+		code, out, stderr := runLocal(t, append(append([]string{}, base...), c.env...), "status")
+		if code != 0 || strings.Contains(out, "GoCardless sandbox: on") != c.warn {
+			t.Errorf("%v: code=%d out=%q err=%q", c.env, code, out, stderr)
+		}
+	}
+}
+
 // In cloudflare, `status` warns until the owner confirms Access; once confirmed, and in other
 // profiles, it doesn't.
 func TestStatusWarnsUntilAccessIsConfirmed(t *testing.T) {

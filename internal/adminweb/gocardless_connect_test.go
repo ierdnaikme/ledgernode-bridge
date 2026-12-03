@@ -164,3 +164,30 @@ func TestBothProvidersOfferAChoice(t *testing.T) {
 		t.Fatalf("GoCardless chosen: %q", body)
 	}
 }
+
+// LNB_GOCARDLESS_SANDBOX reaches GoCardless through the provider set: off, the sandbox country lists
+// nothing and its bank can't be started; on, the bank is listed and a start reaches the provider.
+func TestTheGoCardlessSandboxFollowsTheSetting(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		clk := newFakeClock()
+		root := newTestVault(t, testPass)
+		fake := gcfake.New(gcID, gcKey)
+		t.Cleanup(fake.Close)
+		fake.AddInstitution(&gcfake.Institution{ID: "SANDBOXFINANCE_SFIN0000", Name: "Sandbox Finance", Countries: []string{"XX"},
+			Accounts: []*gcfake.Account{{ID: "gc-sbx-1", Name: "Main", Currency: "EUR", IBAN: "XX0000000000000000000021"}}})
+		installGoCardless(t, root, fake)
+		srv, _, _ := newTestServerWith(t, root, clk, limits.New(clk.Now),
+			Config{Providers: providers.Config{GoCardlessAPI: fake.URL(), GoCardlessSandbox: on}})
+		a := signIn(t, srv.Handler(front.AdminPort), testPass)
+
+		listed := strings.Contains(a.get("/ui/banks/connect?country=XX").Body.String(),
+			`<option value="SANDBOXFINANCE_SFIN0000">Sandbox Finance</option>`)
+		before := len(fake.Redirects())
+		a.post("/ui/banks/connect", url.Values{"provider": {"gocardless"}, "country": {"XX"},
+			"institution_id": {"SANDBOXFINANCE_SFIN0000"}})
+		started := len(fake.Redirects()) == before+1
+		if listed != on || started != on {
+			t.Errorf("sandbox %v: listed %v, started %v", on, listed, started)
+		}
+	}
+}

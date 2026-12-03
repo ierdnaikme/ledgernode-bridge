@@ -27,6 +27,7 @@ type statusData struct {
 
 	AccessUnconfirmed bool   // cloudflare, and the owner hasn't said Access guards the admin name
 	AdminHost         string // the name Access must guard
+	GoCardlessSandbox bool   // LNB_GOCARDLESS_SANDBOX=1: the synthetic bank can be connected
 }
 
 // statusPage is the page a signed-in admin lands on.
@@ -54,6 +55,7 @@ func (s *Server) statusPage(w http.ResponseWriter, r *http.Request) {
 
 		AccessUnconfirmed: s.settings.AccessUnconfirmed(),
 		AdminHost:         s.settings.AdminHost,
+		GoCardlessSandbox: s.settings.GoCardlessSandbox,
 	}
 	switch rep.Phone {
 	case statusreport.Paired:

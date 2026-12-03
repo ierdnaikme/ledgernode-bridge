@@ -47,7 +47,7 @@ func vaultMain(stderr io.Writer) int {
 			Log:      logger,
 			// The status page reads front's status socket.
 			ControlDir: controlDir(),
-			Providers:  providerConfig(settings.PhoneHost),
+			Providers:  providerConfig(settings),
 		})
 		if err != nil {
 			logger.Printf("admin server: %v", err)
@@ -59,11 +59,11 @@ func vaultMain(stderr io.Writer) int {
 	window := pairing.NewWindow(life, s, nil)
 	s.Handle(pairing.KindComplete, window.Handle)
 	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: settings.PhoneHost,
-		Providers: providerConfig(settings.PhoneHost)}
+		Providers: providerConfig(settings)}
 	s.Handle(control.KindCommand, control.Handler(life, commandsOf(env), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)
-	run := vaultproc.NewRunner(vaultproc.SyncConfig{Root: dataRoot(), Banks: banks(settings.PhoneHost), BridgeVersion: version.Bridge, Log: logger})
+	run := vaultproc.NewRunner(vaultproc.SyncConfig{Root: dataRoot(), Banks: banks(settings), BridgeVersion: version.Bridge, Log: logger})
 	syncs := vaultproc.NewSyncs(dataRoot(), life, challenges, run, s, logger)
 	for _, k := range []string{vaultproc.KindSyncApprove, vaultproc.KindSyncGo, vaultproc.KindSyncDrop} {
 		s.Handle(k, syncs.Handle)

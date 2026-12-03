@@ -30,6 +30,9 @@ type Config struct {
 	// EnableBankingKeyBits is the size of the key the Enable Banking page makes; zero is 4096. Only
 	// tests set it.
 	EnableBankingKeyBits int
+	// GoCardlessSandbox is LNB_GOCARDLESS_SANDBOX: GoCardless's synthetic bank is listed and can be
+	// connected.
+	GoCardlessSandbox bool
 }
 
 // CallbackBase is the address the banks send the browser back to, without a path.
@@ -71,6 +74,7 @@ func New(db *sql.DB, cfg Config) (*Set, error) {
 		HTTPClient:      cfg.HTTPClient,
 		Lifecycle:       lifecycle,
 		CallbackBaseURL: cfg.CallbackBase(),
+		AllowSandbox:    cfg.GoCardlessSandbox,
 	})
 	return &Set{EnableBanking: ebs, GoCardless: gcs, Lifecycle: lifecycle}, nil
 }

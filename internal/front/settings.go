@@ -40,6 +40,10 @@ type Settings struct {
 	// AccessConfirmed is the owner's word that Cloudflare Access guards the admin name. Bridge can't
 	// see it, so until then status warns in the cloudflare profile.
 	AccessConfirmed bool
+
+	// GoCardlessSandbox lets the admin page and a sync reach GoCardless's synthetic bank, country XX.
+	// It is for testing an installation without a real bank; status warns while it is on.
+	GoCardlessSandbox bool
 }
 
 // AccessUnconfirmed reports whether status must warn that nothing may guard the admin page.
@@ -54,6 +58,7 @@ const (
 	EnvAdminHost     = "LNB_ADMIN_HOST"
 	EnvAdminLoopback = "LNB_ADMIN_LOOPBACK"
 	EnvAccess        = "LNB_ACCESS_CONFIRMED"
+	EnvGCSandbox     = "LNB_GOCARDLESS_SANDBOX"
 )
 
 // SettingsFrom reads and checks the settings. Front refuses to start on an invalid one.
@@ -102,6 +107,13 @@ func SettingsFrom(getenv func(string) string) (Settings, error) {
 		s.AccessConfirmed = true
 	default:
 		return Settings{}, fmt.Errorf("%s must be 0 or 1, not %q", EnvAccess, getenv(EnvAccess))
+	}
+	switch getenv(EnvGCSandbox) {
+	case "", "0":
+	case "1":
+		s.GoCardlessSandbox = true
+	default:
+		return Settings{}, fmt.Errorf("%s must be 0 or 1, not %q", EnvGCSandbox, getenv(EnvGCSandbox))
 	}
 	return s, nil
 }

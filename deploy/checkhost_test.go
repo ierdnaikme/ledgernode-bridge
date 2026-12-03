@@ -98,6 +98,7 @@ func TestCheckHostRefuses(t *testing.T) {
 		"loopback with tailscale":  {tailscaleEnv + "COMPOSE_FILE=compose.yaml:compose.loopback.yaml\n", "the SSH-tunnel port is for caddy and cloudflare"},
 		"another compose file":     {caddyEnv + "COMPOSE_FILE=compose.yaml:mine.yaml\n", "COMPOSE_FILE must be"},
 		"loopback in .env":         {caddyEnv + "LNB_ADMIN_LOOPBACK=1\n", "remove LNB_ADMIN_LOOPBACK"},
+		"sandbox neither 0 nor 1":  {caddyEnv + "LNB_GOCARDLESS_SANDBOX=yes\n", "LNB_GOCARDLESS_SANDBOX must be 0 or 1"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -131,5 +132,17 @@ func TestCheckHostWarnsWithoutAccess(t *testing.T) {
 	code, out := checkHost(t, strings.Replace(cloudflareEnv, "LNB_ACCESS_CONFIRMED=1\n", "", 1))
 	if code != 0 || !strings.Contains(out, "WARN put Cloudflare Access in front of bridge-admin.example.com") {
 		t.Fatalf("exit %d:\n%s", code, out)
+	}
+}
+
+// The GoCardless sandbox passes with a warning, and without it nothing is said of it.
+func TestCheckHostWarnsWhileTheGoCardlessSandboxIsOn(t *testing.T) {
+	t.Parallel()
+	code, out := checkHost(t, caddyEnv+"LNB_GOCARDLESS_SANDBOX=1\n")
+	if code != 0 || !strings.Contains(out, "WARN LNB_GOCARDLESS_SANDBOX=1 lists GoCardless's synthetic bank") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	if code, out := checkHost(t, caddyEnv); code != 0 || strings.Contains(out, "SANDBOX") {
+		t.Fatalf("without it, exit %d:\n%s", code, out)
 	}
 }

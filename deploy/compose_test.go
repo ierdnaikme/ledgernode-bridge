@@ -119,7 +119,7 @@ func coreRules(c tree) []string {
 		names = append(names, k)
 	}
 	slices.Sort(names)
-	if want := []string{"LNB_ACCESS_CONFIRMED", "LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
+	if want := []string{"LNB_ACCESS_CONFIRMED", "LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_GOCARDLESS_SANDBOX", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
 		fail("the core's environment must be exactly %v, not %v", want, names)
 	}
 	if env["LNB_ADMIN_LOOPBACK"] != "0" {

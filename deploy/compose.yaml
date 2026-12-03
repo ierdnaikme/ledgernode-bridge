@@ -22,6 +22,8 @@ services:
       # Only compose.loopback.yaml turns this on.
       LNB_ADMIN_LOOPBACK: "0"
       LNB_ACCESS_CONFIRMED: ${LNB_ACCESS_CONFIRMED:-0}
+      # For testing only: lists GoCardless's synthetic bank. Status warns while it is on.
+      LNB_GOCARDLESS_SANDBOX: ${LNB_GOCARDLESS_SANDBOX:-0}
     volumes:
       - data:/data
       - identity:/identity

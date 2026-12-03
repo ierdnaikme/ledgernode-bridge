@@ -30,11 +30,13 @@ func listenAddrs() front.Addrs { return front.DefaultAddrs }
 func dataRoot() vaultfs.Root { return vaultfs.Default }
 
 // banks are the real providers, reached at their own addresses.
-func banks(phoneHost string) vaultproc.Banks {
+func banks(settings front.Settings) vaultproc.Banks {
 	return func(db *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
-		return providers.Sources(db, providerConfig(phoneHost))
+		return providers.Sources(db, providerConfig(settings))
 	}
 }
 
 // providerConfig is how this build reaches the providers.
-func providerConfig(phoneHost string) providers.Config { return providers.Config{PhoneHost: phoneHost} }
+func providerConfig(settings front.Settings) providers.Config {
+	return providers.Config{PhoneHost: settings.PhoneHost, GoCardlessSandbox: settings.GoCardlessSandbox}
+}

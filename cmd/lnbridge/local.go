@@ -49,8 +49,13 @@ func statusMain(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stdout, "Builds paused: %s\n", yesNo(r.BuildsPaused))
 		_, _ = fmt.Fprintf(stdout, "Rows left out: %s\n", yesNo(r.RowsLeftOut))
 	}
-	if s, err := front.SettingsFrom(os.Getenv); err == nil && s.AccessUnconfirmed() {
-		_, _ = fmt.Fprintf(stdout, "Cloudflare Access: not confirmed. Put Access in front of %s, then set %s=1 in .env.\n", s.AdminHost, front.EnvAccess)
+	if s, err := front.SettingsFrom(os.Getenv); err == nil {
+		if s.AccessUnconfirmed() {
+			_, _ = fmt.Fprintf(stdout, "Cloudflare Access: not confirmed. Put Access in front of %s, then set %s=1 in .env.\n", s.AdminHost, front.EnvAccess)
+		}
+		if s.GoCardlessSandbox {
+			_, _ = fmt.Fprintf(stdout, "GoCardless sandbox: on. Its synthetic bank can be connected; remove %s from .env before you connect real banks.\n", front.EnvGCSandbox)
+		}
 	}
 	if !r.FrontRunning {
 		_, _ = fmt.Fprintln(stdout, "Front: not running")

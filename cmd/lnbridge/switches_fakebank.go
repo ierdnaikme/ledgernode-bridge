@@ -189,10 +189,10 @@ func dataRoot() vaultfs.Root {
 
 // banks are the fake bank's scenario, or, when LNB_TEST_EB_API names a fake of Enable Banking's API,
 // the real provider clients against it.
-func banks(phoneHost string) vaultproc.Banks {
+func banks(settings front.Settings) vaultproc.Banks {
 	if os.Getenv("LNB_TEST_EB_API") != "" {
 		return func(db *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
-			return providers.Sources(db, providerConfig(phoneHost))
+			return providers.Sources(db, providerConfig(settings))
 		}
 	}
 	scenario := fakebank.Scenario(os.Getenv("LNB_TEST_SCENARIO"))
@@ -211,9 +211,9 @@ func banks(phoneHost string) vaultproc.Banks {
 
 // providerConfig is how this build reaches the providers: LNB_TEST_EB_API and LNB_TEST_GC_API, when
 // set, name fakes of Enable Banking's and GoCardless's APIs.
-func providerConfig(phoneHost string) providers.Config {
-	return providers.Config{PhoneHost: phoneHost, EnableBankingAPI: os.Getenv("LNB_TEST_EB_API"),
-		GoCardlessAPI: os.Getenv("LNB_TEST_GC_API")}
+func providerConfig(settings front.Settings) providers.Config {
+	return providers.Config{PhoneHost: settings.PhoneHost, EnableBankingAPI: os.Getenv("LNB_TEST_EB_API"),
+		GoCardlessAPI: os.Getenv("LNB_TEST_GC_API"), GoCardlessSandbox: settings.GoCardlessSandbox}
 }
 
 // slowSource waits while a file exists, so a test can stop a vault process in the middle of a fetch.
