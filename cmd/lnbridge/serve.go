@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
@@ -35,12 +36,47 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("the vault process doesn't start: %v", err)
 		return 1
 	}
-	logger.Printf("ready, version %s", version.Bridge)
+	sv := vaultproc.NewSupervisor(vaultproc.ProgramStarter(exe, nil), logger)
+	sv.OnExit = func(err error) {
+		if err != nil {
+			logger.Printf("the vault process ended: %v", err)
+			return
+		}
+		logger.Printf("the vault process ended")
+	}
+	ln, err := control.Listen(controlDir())
+	if err != nil {
+		logger.Printf("%v", err)
+		return 1
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		control.Serve(ctx, ln, handOver(sv), logger)
+	}()
+	logger.Printf("ready, version %s", version.Bridge)
 	<-ctx.Done()
 	logger.Printf("stopping")
+	<-served
+	sv.Stop()
 	return 0
+}
+
+// handOver passes a terminal command's connection, unread, to the vault process, starting one if none
+// runs.
+func handOver(sv *vaultproc.Supervisor) control.Handover {
+	return func(ctx context.Context, conn *os.File) error {
+		m, err := sv.Call(ctx, link.Message{Kind: control.KindCommand, File: conn}, true)
+		if err != nil {
+			return err
+		}
+		if m.Kind != control.KindCommand {
+			return fmt.Errorf("the vault process answered %q: %s", m.Kind, m.Body)
+		}
+		return nil
+	}
 }
 
 // checkVault starts a vault process, checks that it answers with this build's version, and waits for

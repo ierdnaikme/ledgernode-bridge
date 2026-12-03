@@ -425,6 +425,14 @@ func WorkFrom(ctx context.Context) *Work {
 // Kind is what the work is.
 func (w *Work) Kind() Kind { return w.kind }
 
+// Rename sets the name a refusal gives for this work, once it is known: a terminal command's name
+// arrives after the work began.
+func (w *Work) Rename(name string) {
+	w.life.mu.Lock()
+	defer w.life.mu.Unlock()
+	w.name = name
+}
+
 // Deadline is the work's hard limit; nothing moves it.
 func (w *Work) Deadline() time.Time { return w.deadline }
 

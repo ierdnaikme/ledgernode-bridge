@@ -62,10 +62,11 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 | `internal/vaultproc` | the vault process's life: waiting, work, joining, exit; its message loop, and front's supervisor of it | operations.md 3 |
 | `internal/front` | the always-on HTTP server, job records, handover of connections | api.md |
 | `internal/limits` | per-client and per-token limits | api.md 6 |
-| `internal/control` | control socket protocol and terminal client | operations.md 4 |
+| `internal/control` | control socket, its framed protocol, the terminal client, commands in the vault process | operations.md 4 |
 | `internal/adminweb` | sign-in page, sessions, cookies, CSRF, page shell | api.md 1 |
 | `internal/qrterm` | the QR drawn in a terminal | operations.md 4 |
 | `internal/cmd/fakephone` | a Go fake phone for end-to-end tests | |
+| `internal/ptytest` | pseudo-terminals for tests that type at a command as a person would | |
 | `internal/cmd/crashcheck` | kill, I/O-error, full-disk and power-cut harness | storage.md 8 |
 | `internal/specvec`, `internal/cmd/vectorgen` | the reference code that generates `spec/vectors/` | |
 

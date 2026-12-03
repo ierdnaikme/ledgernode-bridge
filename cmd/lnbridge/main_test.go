@@ -110,3 +110,8 @@ func TestUsage(t *testing.T) {
 		}
 	}
 }
+
+// serveSettings are valid settings for `lnbridge serve` in a test.
+func serveSettings() []string {
+	return []string{"LNB_PROFILE=caddy", "LNB_PHONE_HOST=bridge.example.com", "LNB_ADMIN_HOST=bridge-admin.example.com"}
+}

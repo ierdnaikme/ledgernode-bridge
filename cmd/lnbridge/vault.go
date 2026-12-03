@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
@@ -29,10 +30,18 @@ func vaultMain(stderr io.Writer) int {
 	life := vaultproc.NewLife(vaultproc.DefaultLimits(), nil)
 	vault.BeforeRotate = life.BeforeRotate
 	s := vaultproc.NewServer(l, life, version.Bridge, logger)
+	s.Handle(control.KindCommand, control.Handler(life, commands(), logger))
 	testHandlers(s, life)
 	if err := s.Serve(context.Background()); err != nil {
 		logger.Printf("link: %v", err)
 		return 1
 	}
 	return 0
+}
+
+// commands are the terminal commands the vault process runs, by name.
+func commands() map[string]control.Command {
+	m := map[string]control.Command{}
+	addTestCommands(m)
+	return m
 }

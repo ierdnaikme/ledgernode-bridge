@@ -2,8 +2,17 @@
 
 package main
 
-import "github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
+import (
+	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
+)
 
 func mutant(string) bool { return false }
 
 func testHandlers(*vaultproc.Server, *vaultproc.Life) {}
+
+func controlDir() string { return control.DefaultDir }
+
+func testCommand(string) bool { return false }
+
+func addTestCommands(map[string]control.Command) {}

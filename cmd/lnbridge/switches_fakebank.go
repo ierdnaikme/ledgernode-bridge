@@ -7,9 +7,11 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"os"
+	"strings"
 	"time"
 	"unsafe"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 )
@@ -21,6 +23,8 @@ import (
 //   - The message test-secret makes the vault process place a known secret in memory and answer with
 //     its address, more than an attacker would know.
 //   - test-challenge answers the phone's current challenge, 32 random bytes that stand for one.
+//   - LNB_TEST_CONTROL_DIR puts the control socket in another directory.
+//   - The terminal commands test-echo and test-wait exist for the control socket's tests.
 //   - test-work begins work of the kind its body names (sync, command or admin) and ends it after the
 //     time in its last 8 bytes (nanoseconds); the answer is the error, if any.
 func mutant(name string) bool { return os.Getenv("LNB_TEST_MUTANT") == name }
@@ -72,4 +76,47 @@ func testHandlers(s *vaultproc.Server, life *vaultproc.Life) {
 		}()
 		return link.Message{Kind: kindTestWork}
 	})
+}
+
+func controlDir() string {
+	if d := os.Getenv("LNB_TEST_CONTROL_DIR"); d != "" {
+		return d
+	}
+	return control.DefaultDir
+}
+
+func testCommand(name string) bool { return strings.HasPrefix(name, "test-") }
+
+func addTestCommands(m map[string]control.Command) {
+	// test-echo asks for a line and a secret, says what it got (the secret's length only), then
+	// repeats lines until "quit".
+	m["test-echo"] = func(s *control.Session) int {
+		line, err := s.Ask("Name: ")
+		if err != nil {
+			return 1
+		}
+		secret, err := s.AskSecret("Passphrase: ")
+		if err != nil {
+			return 1
+		}
+		_ = s.Print("got %q and a secret of %d bytes\n", line, len(secret))
+		clear(secret)
+		for {
+			line, err := s.Ask("> ")
+			if err != nil {
+				return 1
+			}
+			if line == "quit" {
+				_ = s.Print("bye\n")
+				return 0
+			}
+			_ = s.Print("echo %s\n", line)
+		}
+	}
+	// test-wait waits until it is ended.
+	m["test-wait"] = func(s *control.Session) int {
+		_ = s.Print("waiting\n")
+		<-s.Context().Done()
+		return 1
+	}
 }
