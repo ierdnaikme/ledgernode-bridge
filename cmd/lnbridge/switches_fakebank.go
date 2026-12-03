@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"os"
@@ -12,6 +13,9 @@ import (
 	"unsafe"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/eb"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultfs"
@@ -28,6 +32,8 @@ import (
 //   - LNB_TEST_CONTROL_DIR puts the control socket in another directory, and LNB_TEST_LISTEN=any
 //     makes front listen on free ports of 127.0.0.1, so tests can run side by side.
 //   - LNB_TEST_DATA and LNB_TEST_IDENTITY put /data and /identity elsewhere.
+//   - LNB_TEST_SCENARIO names the fake bank's scenario a sync fetches from (default small). While the
+//     file LNB_TEST_SLOW_FILE names exists, each fetch of an account's rows waits for it to go.
 //   - The terminal commands test-echo and test-wait exist for the control socket's tests.
 //   - test-work begins work of the kind its body names (sync, command or admin) and ends it after the
 //     time in its last 8 bytes (nanoseconds); the answer is the error, if any.
@@ -143,4 +149,39 @@ func dataRoot() vaultfs.Root {
 		r.Identity = d
 	}
 	return r
+}
+
+func banks() vaultproc.Banks {
+	scenario := fakebank.Scenario(os.Getenv("LNB_TEST_SCENARIO"))
+	if scenario == "" {
+		scenario = fakebank.Small
+	}
+	slow := os.Getenv("LNB_TEST_SLOW_FILE")
+	return func(now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource) {
+		b, err := fakebank.New(scenario, now)
+		if err != nil {
+			panic(err)
+		}
+		return slowSource{src: b.EnableBanking(), file: slow}, b.GoCardless()
+	}
+}
+
+// slowSource waits while a file exists, so a test can stop a vault process in the middle of a fetch.
+type slowSource struct {
+	src  fetch.TransactionSource
+	file string
+}
+
+func (s slowSource) Transactions(ctx context.Context, uid, from, to string) ([]eb.Transaction, error) {
+	for s.file != "" {
+		if _, err := os.Stat(s.file); err != nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return s.src.Transactions(ctx, uid, from, to)
 }

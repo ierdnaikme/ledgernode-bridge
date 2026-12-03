@@ -22,6 +22,9 @@ type Syncs struct {
 	Jobs  *jobs.Store
 	Log   *log.Logger
 	Now   func() time.Time
+	// Kill ends the vault process. Front calls it when a job outlives its hard limit by a grace: the
+	// job is then interrupted.
+	Kill func()
 
 	// admit runs one admission at a time, so two requests never pass the record checks together.
 	admit sync.Mutex
@@ -124,8 +127,27 @@ func (s *Syncs) Post() http.Handler {
 		if err != nil || g.Kind != vaultproc.KindSyncGo {
 			s.logf("sync: go: %v %s", err, g.Body)
 			_ = s.Jobs.Update(job, api.Failed, api.Interrupted, wire.UUID{}, s.now())
+		} else {
+			s.watch(job, phone.RecipientID, expires)
 		}
 		writeJSON(w, http.StatusAccepted, api.AcceptedBody(job, expires))
+	})
+}
+
+// overrun is how long a job may outlive its hard limit before front kills its vault process: the
+// vault process ends the job's work at the limit itself, so this is only for one that doesn't.
+const overrun = 30 * time.Second
+
+// watch kills the vault process if the job is not over a grace after its hard limit.
+func (s *Syncs) watch(job, recipient wire.UUID, expires time.Time) {
+	if s.Kill == nil {
+		return
+	}
+	time.AfterFunc(expires.Sub(s.now())+overrun, func() {
+		if rec, ok := s.Jobs.Get(recipient, job); ok && !rec.State.Terminal() {
+			s.logf("sync: job %s outlived its limit; ending the vault process", job)
+			s.Kill()
+		}
 	})
 }
 

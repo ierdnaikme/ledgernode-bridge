@@ -22,3 +22,6 @@ func addTestCommands(map[string]control.Command) {}
 func listenAddrs() front.Addrs { return front.DefaultAddrs }
 
 func dataRoot() vaultfs.Root { return vaultfs.Default }
+
+// banks has no providers in this build: they come with the admin pages that connect banks.
+func banks() vaultproc.Banks { return nil }

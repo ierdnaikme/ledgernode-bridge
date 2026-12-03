@@ -30,6 +30,7 @@ type Process struct {
 	Link *link.Link
 	Wait func() error // waits for the process to end and closes the link
 	Kill func() error
+	Pid  func() int // nil when unknown
 }
 
 // Starter starts a vault process.
@@ -42,7 +43,7 @@ func ProgramStarter(path string, env []string) Starter {
 		if err != nil {
 			return Process{}, err
 		}
-		return Process{Link: c.Link, Wait: c.Wait, Kill: c.Kill}, nil
+		return Process{Link: c.Link, Wait: c.Wait, Kill: c.Kill, Pid: c.Pid}, nil
 	}
 }
 
@@ -191,6 +192,9 @@ func (s *Supervisor) get(ctx context.Context, start bool) (*proc, error) {
 		s.cur = p
 		s.starts++
 		s.mu.Unlock()
+		if s.log != nil && started.Pid != nil {
+			s.log.Printf("started a vault process, pid %d", started.Pid())
+		}
 		go s.read(p)
 		go s.wait(p)
 		return p, nil

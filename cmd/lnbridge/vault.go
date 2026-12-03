@@ -7,7 +7,6 @@ import (
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
@@ -34,7 +33,8 @@ func vaultMain(stderr io.Writer) int {
 	s.Handle(control.KindCommand, control.Handler(life, commands(), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)
-	syncs := vaultproc.NewSyncs(dataRoot(), life, challenges, runSync(logger), s, logger)
+	run := vaultproc.NewRunner(vaultproc.SyncConfig{Root: dataRoot(), Banks: banks(), BridgeVersion: version.Bridge, Log: logger})
+	syncs := vaultproc.NewSyncs(dataRoot(), life, challenges, run, s, logger)
 	for _, k := range []string{vaultproc.KindSyncApprove, vaultproc.KindSyncGo, vaultproc.KindSyncDrop} {
 		s.Handle(k, syncs.Handle)
 	}
@@ -51,12 +51,4 @@ func commands() map[string]control.Command {
 	m := map[string]control.Command{}
 	addTestCommands(m)
 	return m
-}
-
-// runSync runs an approved sync job.
-func runSync(logger *log.Logger) vaultproc.Runner {
-	return func(context.Context, vaultproc.Job) vaultproc.Result {
-		logger.Printf("sync: running a job is not built yet")
-		return vaultproc.Result{State: api.Failed, Class: api.Internal}
-	}
 }

@@ -56,7 +56,7 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("%v", err)
 		return 1
 	}
-	syncs := &front.Syncs{Vault: sv, Jobs: store, Log: logger}
+	syncs := &front.Syncs{Vault: sv, Jobs: store, Log: logger, Kill: sv.Stop}
 	sv.OnMessage = func(m link.Message) {
 		if m.File != nil {
 			_ = m.File.Close()
