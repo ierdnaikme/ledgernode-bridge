@@ -252,10 +252,14 @@ func ingressRules(c tree, profile string) []string {
 	if v := list(s["networks"]); !slices.Equal(v, []string{"core"}) {
 		fail("%s is on the private network only, not %v", name, v)
 	}
-	for _, key := range []string{"network_mode", "privileged", "cap_add", "devices", "pid", "ipc", "hostname"} {
+	for _, key := range []string{"network_mode", "privileged", "devices", "pid", "ipc", "hostname"} {
 		if _, ok := s[key]; ok {
 			fail("%s must not set %s", name, key)
 		}
+	}
+	// Caddy's binary holds NET_BIND_SERVICE as a file capability and won't start without it.
+	if add, ok := s["cap_add"]; ok && (profile != "caddy" || !slices.Equal(list(add), []string{"NET_BIND_SERVICE"})) {
+		fail("%s must not add capabilities %v", name, list(add))
 	}
 	if s["read_only"] != true {
 		fail("%s's root is read-only", name)
@@ -439,6 +443,90 @@ func TestCloudflareProfileRefuses(t *testing.T) {
 			c := load(t, "compose.yaml")
 			change(c)
 			if len(cloudflaredRules(c)) == 0 {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// caddyRules lists every rule the caddy profile's service breaks. The Caddyfile itself is adapted
+// and checked by scripts/test-ingress.sh, which needs Docker.
+func caddyRules(c tree, caddyfile string) []string {
+	bad := ingressRules(c, "caddy")
+	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
+	s := service(c, "caddy")
+	if v := list(s["ports"]); !slices.Equal(v, []string{"80:80", "443:443"}) {
+		fail("Caddy publishes TCP 80 and 443 only, so no HTTP/3, not %v", v)
+	}
+	if !slices.Contains(list(s["volumes"]), "./caddy:/etc/caddy:ro") {
+		fail("the Caddyfile must be mounted read-only as a directory")
+	}
+	env := mapping(s["environment"])
+	if len(env) != 2 || env["LNB_PHONE_HOST"] == nil || env["LNB_ADMIN_HOST"] == nil {
+		fail("Caddy takes the two names and nothing else")
+	}
+	for _, want := range []string{"admin off", "protocols h1 h2", "request delete", "{$LNB_PHONE_HOST} {\n\treverse_proxy bridge:8787\n}",
+		"{$LNB_ADMIN_HOST} {\n\treverse_proxy bridge:8788\n}"} {
+		if !strings.Contains(caddyfile, want) {
+			fail("the Caddyfile lacks %q", want)
+		}
+	}
+	for _, line := range strings.Split(caddyfile, "\n") {
+		if f := strings.Fields(line); len(f) > 0 && (f[0] == "log" && line[0] == '\t' && !strings.HasPrefix(line, "\tlog default") || f[0] == "debug") {
+			fail("the Caddyfile must have no access log and no debug: %q", line)
+		}
+		if strings.Contains(line, "8789") {
+			fail("the ingress never forwards to 8789")
+		}
+	}
+	return bad
+}
+
+func readText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path) //nolint:gosec // fixed paths in this directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestCaddyProfile(t *testing.T) {
+	t.Parallel()
+	if bad := caddyRules(load(t, "compose.yaml"), readText(t, "caddy/Caddyfile")); len(bad) > 0 {
+		t.Fatalf("the caddy profile breaks:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestCaddyProfileRefuses(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(c tree, file string) string{
+		"HTTP/3": func(c tree, f string) string {
+			service(c, "caddy")["ports"] = []any{"80:80", "443:443", "443:443/udp"}
+			return f
+		},
+		"another capability": func(c tree, f string) string {
+			service(c, "caddy")["cap_add"] = []any{"NET_BIND_SERVICE", "NET_RAW"}
+			return f
+		},
+		"no filter": func(_ tree, f string) string { return strings.Replace(f, "request delete", "", 1) },
+		"an access log": func(_ tree, f string) string {
+			return strings.Replace(f, "\treverse_proxy bridge:8787\n", "\treverse_proxy bridge:8787\n\tlog\n", 1)
+		},
+		"debug":             func(_ tree, f string) string { return strings.Replace(f, "\tadmin off\n", "\tadmin off\n\tdebug\n", 1) },
+		"the admin API":     func(_ tree, f string) string { return strings.Replace(f, "\tadmin off\n", "", 1) },
+		"the loopback port": func(_ tree, f string) string { return strings.Replace(f, "bridge:8788", "bridge:8789", 1) },
+		"an image by tag":   func(c tree, f string) string { service(c, "caddy")["image"] = "caddy:2"; return f },
+		"a file mount": func(c tree, f string) string {
+			service(c, "caddy")["volumes"] = []any{"./caddy/Caddyfile:/etc/caddy/Caddyfile:ro"}
+			return f
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := load(t, "compose.yaml")
+			f := change(c, readText(t, "caddy/Caddyfile"))
+			if len(caddyRules(c, f)) == 0 {
 				t.Fatal("accepted")
 			}
 		})

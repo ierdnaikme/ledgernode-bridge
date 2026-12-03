@@ -1,0 +1,27 @@
+# Caddy in front of Bridge: one site per name, certificates from Let's Encrypt or ZeroSSL.
+#
+# No access log, and the default log without its "request" field: Caddy logs a failed request with
+# its path and query, which for a bank callback hold the state and the code. handle_errors alone
+# does not stop that. HTTP/3 is off, so a cut download reaches the phone as a plain cut.
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+{$LNB_PHONE_HOST} {
+	reverse_proxy bridge:8787
+}
+
+{$LNB_ADMIN_HOST} {
+	reverse_proxy bridge:8788
+}
