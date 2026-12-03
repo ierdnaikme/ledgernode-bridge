@@ -57,6 +57,7 @@ func (s *Session) Rotate(ctx context.Context, change Change, now time.Time) erro
 		return nil
 	}
 	if durable.IsCrash(err) {
+		s.lock.release()
 		return err
 	}
 	// The pointer decides, not the error.
@@ -78,6 +79,7 @@ func (s *Session) abandon() {
 		s.db = nil
 	}
 	wire.Wipe(s.rootKey)
+	s.lock.release()
 }
 
 // oweRotation records an owed rotation in the database and the gate, and removes a half-made

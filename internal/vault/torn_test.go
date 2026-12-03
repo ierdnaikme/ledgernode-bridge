@@ -52,6 +52,7 @@ func abandon(t *testing.T, s *Session) {
 		t.Fatal(err)
 	}
 	s.db = nil
+	s.lock.release()
 }
 
 func TestCopyTakenWhileOpenRefused(t *testing.T) {

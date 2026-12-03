@@ -215,6 +215,7 @@ type Session struct {
 	rootKey []byte
 	gate    *gate.Gate
 	opener  wire.UUID // the slot the credential opened
+	lock    *vaultLock
 
 	rotateErr    error
 	restoredCopy bool
@@ -226,36 +227,51 @@ type Session struct {
 // from it. The database must agree with the gate on the installation, the epoch and the passphrase
 // slot's Argon2id parameters. A device credential whose pairing has a marker opens nothing.
 func Open(ctx context.Context, root vaultfs.Root, cred Credential, now time.Time) (*Session, error) {
-	p, err := root.ReadPointer()
+	if !root.HasVault() {
+		return nil, vaultfs.ErrNoVault
+	}
+	lock, err := acquireLock(ctx, root)
 	if err != nil {
 		return nil, err
 	}
+	p, err := root.ReadPointer()
+	if err != nil {
+		lock.release()
+		return nil, err
+	}
 	if err := removeLeftovers(root, p); err != nil {
+		lock.release()
 		return nil, err
 	}
 	// The gate's reader refuses Argon2id parameters out of bounds before any of them is used.
 	g, err := gate.ReadFile(root, p.Current)
 	if err != nil {
+		lock.release()
 		return nil, err
 	}
 	if err := checkTorn(root, p.Current, g.ConnectorID); err != nil {
+		lock.release()
 		return nil, err
 	}
 	if cred.Kind == unlock.KindDevice && markers.Refused(root, g.ConnectorID, cred.RecipientID) {
+		lock.release()
 		return nil, ErrRevoked
 	}
 	rootKey, slotID, err := openRoot(g, cred)
 	if err != nil {
+		lock.release()
 		return nil, err
 	}
 	// The marks go down before the database is opened: opening it may change its files.
 	if err := writeMarks(root, p.Current, g.ConnectorID); err != nil {
 		wire.Wipe(rootKey)
+		lock.release()
 		return nil, err
 	}
-	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: slotID}
+	s := &Session{root: root, pointer: p, rootKey: rootKey, gate: g, opener: slotID, lock: lock}
 	if err := s.openDatabase(ctx); err != nil {
 		wire.Wipe(rootKey)
+		lock.release()
 		return nil, err
 	}
 	if err := s.settle(ctx, now); err != nil {
@@ -415,6 +431,7 @@ func (s *Session) DB() *sqlcipher.Database { return s.db }
 
 // Close closes the database, forgets the root, writes the checksum file and removes the open marks.
 func (s *Session) Close() error {
+	defer s.lock.release()
 	if s.db == nil {
 		return nil
 	}

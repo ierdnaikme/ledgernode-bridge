@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"time"
@@ -79,6 +80,26 @@ func revokePhoneMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Phone %s is shut out. The vault will rotate its key at the next open.\n", id)
+	return 0
+}
+
+// backupMain is `lnbridge backup`: waits for the vault to close, holds its lock, and writes a tar
+// archive of the current generation to stdout (spec/storage.md, section 7). Status and warnings go
+// to stderr so stdout stays a clean tar stream.
+func backupMain(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 {
+		_, _ = fmt.Fprintln(stderr, "usage: lnbridge backup > backup.tar")
+		return 2
+	}
+	report, err := vault.Backup(context.Background(), dataRoot(), stdout, vault.DefaultBackupWait)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "backup: %v\n", err)
+		return 1
+	}
+	if report.RotationOwed {
+		_, _ = fmt.Fprintln(stderr, "warning: a rotation is owed; a removed phone may still open this backup. Run `lnbridge rotate` and take a new backup.")
+	}
+	_, _ = fmt.Fprintf(stderr, "backed up generation %s (epoch %d)\n", report.Generation, report.Epoch)
 	return 0
 }
 
