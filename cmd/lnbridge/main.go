@@ -12,7 +12,10 @@ package main
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 )
@@ -54,6 +57,17 @@ func run(args []string, stderr io.Writer) int {
 	}
 }
 
+// keylessCommands run in the client process itself, without a key.
+var keylessCommands = []string{"status", "revoke-phone", "backup", "healthcheck"}
+
+// commandNames lists the terminal commands an owner runs, sorted.
+func commandNames() []string {
+	names := slices.Concat(slices.Collect(maps.Keys(vaultCommands)), keylessCommands)
+	slices.Sort(names)
+	return names
+}
+
 func usage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage: lnbridge serve | lnbridge <command>, run as docker exec -it bridge lnbridge <command>")
+	_, _ = fmt.Fprintln(w, "commands: "+strings.Join(commandNames(), " "))
 }
