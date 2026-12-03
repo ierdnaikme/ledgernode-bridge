@@ -54,11 +54,13 @@ func testHandlers(s *vaultproc.Server, life *vaultproc.Life) {
 		return link.Message{Kind: kindTestSecret, Body: binary.BigEndian.AppendUint64(nil, addr)}
 	})
 	s.Handle(kindTestChallenge, func(link.Message) link.Message {
-		b, err := life.Challenge("phone", func(time.Time) ([]byte, error) { return []byte(rand.Text()), nil })
+		h, err := life.Challenge("phone", func(_, _ time.Time) (vaultproc.Held, error) {
+			return vaultproc.Held{Body: []byte(rand.Text())}, nil
+		})
 		if err != nil {
 			return vaultproc.Refuse(err)
 		}
-		return link.Message{Kind: kindTestChallenge, Body: b}
+		return link.Message{Kind: kindTestChallenge, Body: h.Body}
 	})
 	s.Handle(kindTestWork, func(m link.Message) link.Message {
 		if len(m.Body) < 8 {

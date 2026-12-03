@@ -90,6 +90,9 @@ func ChallengeWithKey(private32 []byte, c Challenge) (*Challenge, error) {
 // Wipe forgets the challenge key.
 func (c *Challenge) Wipe() { wire.Wipe(c.private) }
 
+// Wiped reports whether the challenge key has been forgotten.
+func (c *Challenge) Wiped() bool { return wire.IsZero(c.private) }
+
 // Expired reports whether the challenge has ended at now.
 func (c *Challenge) Expired(now time.Time) bool { return !now.Before(c.ExpiresAt) }
 

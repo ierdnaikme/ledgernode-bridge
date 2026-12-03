@@ -181,8 +181,11 @@ func TestOnlyTheVaultPublishes(t *testing.T) {
 			return nil
 		}
 		rel, _ := filepath.Rel(repo, path)
-		if strings.HasPrefix(rel, filepath.Join("internal", "vault")+string(filepath.Separator)) || strings.HasPrefix(rel, filepath.Join("internal", "gate")+string(filepath.Separator)) {
-			return nil
+		// internal/gatetest builds installations for tests; depguard keeps it out of the program.
+		for _, allowed := range []string{"vault", "gate", "gatetest"} {
+			if strings.HasPrefix(rel, filepath.Join("internal", allowed)+string(filepath.Separator)) {
+				return nil
+			}
 		}
 		b, err := os.ReadFile(path) //nolint:gosec // files of this repository
 		if err != nil {

@@ -47,9 +47,9 @@ func ended(l *Life) bool {
 // counter makes challenges that differ, and counts them.
 type counter struct{ n int }
 
-func (c *counter) make(time.Time) ([]byte, error) {
+func (c *counter) make(_, _ time.Time) (Held, error) {
 	c.n++
-	return fmt.Appendf(nil, "challenge-%d", c.n), nil
+	return Held{Body: fmt.Appendf(nil, "challenge-%d", c.n)}, nil
 }
 
 func mustBegin(t *testing.T, l *Life, k Kind, name string) *Work {
@@ -71,7 +71,7 @@ func TestChallengeSameBytesForItsLife(t *testing.T) {
 	}
 	c.add(89 * time.Second)
 	again, err := l.Challenge("phone", mk.make)
-	if err != nil || string(again) != string(first) || mk.n != 1 {
+	if err != nil || string(again.Body) != string(first.Body) || mk.n != 1 {
 		t.Fatalf("a read within 90 s: %q, %v, %d made", again, err, mk.n)
 	}
 	if ended(l) {
@@ -102,7 +102,7 @@ func TestPollingDoesNotKeepFinishedProcessAlive(t *testing.T) {
 		if err != nil {
 			t.Fatalf("poll during work: %v", err)
 		}
-		last = b
+		last = b.Body
 		c.add(10 * time.Second)
 		if ended(l) {
 			t.Fatal("the process ended while work ran")

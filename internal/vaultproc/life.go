@@ -94,7 +94,7 @@ type Life struct {
 	now func() time.Time
 
 	mu         sync.Mutex
-	challenges map[string]*heldChallenge
+	challenges map[string]*Held
 	pageUntil  time.Time
 	works      map[*Work]struct{}
 	hadWork    bool
@@ -104,9 +104,13 @@ type Life struct {
 	argon      argonQueue
 }
 
-type heldChallenge struct {
-	body    []byte
-	expires time.Time
+// Held is a challenge the process holds for a phone: the bytes every read returns, what the process
+// needs to answer the sync it approves (the challenge key), and its end. A Value with a Wipe method
+// is wiped when the challenge is dropped.
+type Held struct {
+	Body    []byte
+	Value   any
+	Expires time.Time
 }
 
 // NewLife returns the life of a new process. now nil uses time.Now.
@@ -117,7 +121,7 @@ func NewLife(lim Limits, now func() time.Time) *Life {
 	return &Life{
 		lim:        lim,
 		now:        now,
-		challenges: map[string]*heldChallenge{},
+		challenges: map[string]*Held{},
 		works:      map[*Work]struct{}{},
 		done:       make(chan struct{}),
 		wake:       make(chan struct{}, 1),
@@ -135,45 +139,52 @@ func (l *Life) Retired() bool {
 }
 
 // Challenge returns the phone's current challenge, the same bytes for as long as it lives, or makes a
-// new one with make, which is given its expiry. Holding a challenge is not work.
-func (l *Life) Challenge(phone string, make func(expires time.Time) ([]byte, error)) ([]byte, error) {
+// new one with make, which is given the latest end it may have. Holding a challenge is not work.
+func (l *Life) Challenge(phone string, make func(now, latest time.Time) (Held, error)) (Held, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	l.checkLocked(now)
 	if l.retired {
-		return nil, ErrRetired
+		return Held{}, ErrRetired
 	}
 	if c := l.challenges[phone]; c != nil {
-		return c.body, nil
+		return *c, nil
 	}
-	expires := now.Add(l.lim.Challenge)
-	body, err := make(expires)
+	latest := now.Add(l.lim.Challenge)
+	h, err := make(now, latest)
 	if err != nil {
-		return nil, err
+		return Held{}, err
 	}
-	l.challenges[phone] = &heldChallenge{body: body, expires: expires}
+	if h.Expires.IsZero() || h.Expires.After(latest) {
+		h.Expires = latest
+	}
+	if !now.Before(h.Expires) {
+		wipe(h)
+		return Held{}, errors.New("vaultproc: a challenge that ended as it was made")
+	}
+	l.challenges[phone] = &h
 	l.poke()
-	return body, nil
+	return h, nil
 }
 
 // HeldChallenge returns the phone's current challenge, if the process holds one.
-func (l *Life) HeldChallenge(phone string) ([]byte, bool) {
+func (l *Life) HeldChallenge(phone string) (Held, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.checkLocked(l.now())
 	c := l.challenges[phone]
 	if c == nil {
-		return nil, false
+		return Held{}, false
 	}
-	return c.body, true
+	return *c, true
 }
 
-// EndChallenge drops the phone's challenge: used up, or ended by failures.
+// EndChallenge drops the phone's challenge: used up, ended by failures, or of an epoch that ended.
 func (l *Life) EndChallenge(phone string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.challenges, phone)
+	l.dropLocked(phone)
 	l.checkLocked(l.now())
 }
 
@@ -181,8 +192,27 @@ func (l *Life) EndChallenge(phone string) {
 func (l *Life) DropChallenges() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	clear(l.challenges)
+	l.dropAllLocked()
 	l.checkLocked(l.now())
+}
+
+func (l *Life) dropLocked(phone string) {
+	if c := l.challenges[phone]; c != nil {
+		wipe(*c)
+		delete(l.challenges, phone)
+	}
+}
+
+func (l *Life) dropAllLocked() {
+	for phone := range l.challenges {
+		l.dropLocked(phone)
+	}
+}
+
+func wipe(h Held) {
+	if w, ok := h.Value.(interface{ Wipe() }); ok {
+		w.Wipe()
+	}
 }
 
 // PageRequest records a request for the sign-in page. While no work has come, it keeps the process
@@ -261,7 +291,7 @@ func (l *Life) Running(kind Kind) int {
 func (l *Life) BeforeRotate(ctx context.Context) {
 	own := WorkFrom(ctx)
 	l.mu.Lock()
-	clear(l.challenges)
+	l.dropAllLocked()
 	var stopped []*Work
 	for w := range l.works {
 		if w.kind == KindSync && w != own {
@@ -341,8 +371,8 @@ func (l *Life) decideLocked(now time.Time, waitOver bool) {
 		return
 	}
 	for phone, c := range l.challenges {
-		if !now.Before(c.expires) {
-			delete(l.challenges, phone)
+		if !now.Before(c.Expires) {
+			l.dropLocked(phone)
 		}
 	}
 	for w := range l.works {
@@ -367,7 +397,7 @@ func (l *Life) nextLocked() (time.Time, bool) {
 		}
 	}
 	for _, c := range l.challenges {
-		add(c.expires)
+		add(c.Expires)
 	}
 	add(l.pageUntil)
 	for w := range l.works {
@@ -381,7 +411,7 @@ func (l *Life) nextLocked() (time.Time, bool) {
 
 func (l *Life) retireLocked() {
 	l.retired = true
-	clear(l.challenges)
+	l.dropAllLocked()
 	l.pageUntil = time.Time{}
 	close(l.done)
 }

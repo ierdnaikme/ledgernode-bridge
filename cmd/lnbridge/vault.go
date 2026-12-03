@@ -31,6 +31,7 @@ func vaultMain(stderr io.Writer) int {
 	vault.BeforeRotate = life.BeforeRotate
 	s := vaultproc.NewServer(l, life, version.Bridge, logger)
 	s.Handle(control.KindCommand, control.Handler(life, commands(), logger))
+	s.Handle(vaultproc.KindChallenge, vaultproc.NewChallenges(dataRoot(), life, logger).Handle)
 	testHandlers(s, life)
 	if err := s.Serve(context.Background()); err != nil {
 		logger.Printf("link: %v", err)

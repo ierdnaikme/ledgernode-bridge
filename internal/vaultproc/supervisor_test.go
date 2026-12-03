@@ -73,11 +73,11 @@ func testLimits() Limits {
 func handlers(release <-chan struct{}) func(*Server, *Life) {
 	return func(s *Server, life *Life) {
 		s.Handle("challenge", func(link.Message) link.Message {
-			b, err := life.Challenge("phone", func(time.Time) ([]byte, error) { return []byte(rand.Text()), nil })
+			h, err := life.Challenge("phone", func(_, _ time.Time) (Held, error) { return Held{Body: []byte(rand.Text())}, nil })
 			if err != nil {
 				return Refuse(err)
 			}
-			return link.Message{Kind: "challenge", Body: b}
+			return link.Message{Kind: "challenge", Body: h.Body}
 		})
 		begin := func(kind Kind) Handler {
 			return func(m link.Message) link.Message {

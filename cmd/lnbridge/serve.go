@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -65,9 +66,11 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("the vault process ended")
 	}
 	auth := front.NewAuth(dataRoot(), logger)
+	routes := front.Routes()
+	front.SetHandler(routes, http.MethodGet, "/v1/sync/challenge", front.ChallengeHandler(sv, logger))
 	f := &front.Front{
 		Settings: settings,
-		Phone:    front.PhoneHandler(settings, front.Routes(), lim.PhoneGate(auth.TokenKey), auth),
+		Phone:    front.PhoneHandler(settings, routes, lim.PhoneGate(auth.TokenKey), auth),
 		Admin:    handOverAdmin(sv, lim),
 		Log:      logger,
 	}

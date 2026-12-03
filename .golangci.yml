@@ -34,6 +34,8 @@ linters:
               desc: production code opens the database through the vault
             - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/ptytest
               desc: pseudo-terminals are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/gatetest
+              desc: installations on disk are for tests only
   exclusions:
     rules:
       # The crash harness works only in the directory its own flags name.
