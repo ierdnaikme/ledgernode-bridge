@@ -82,15 +82,20 @@ func newTestVault(t *testing.T, passphrase string) vaultfs.Root {
 
 func newTestServer(t *testing.T, root vaultfs.Root, clk *fakeClock, lim *limits.Limits) (*Server, *vaultproc.Life, *fakeAsker) {
 	t.Helper()
+	return newTestServerWith(t, root, clk, lim, Config{})
+}
+
+// newTestServerWith is newTestServer with more of the configuration; Root, Settings, Life, Asker and
+// Now are filled in.
+func newTestServerWith(t *testing.T, root vaultfs.Root, clk *fakeClock, lim *limits.Limits, cfg Config) (*Server, *vaultproc.Life, *fakeAsker) {
+	t.Helper()
 	life := vaultproc.NewLife(vaultproc.DefaultLimits(), clk.Now)
 	asker := &fakeAsker{lim: lim}
-	srv, err := New(Config{
-		Root:     root,
-		Settings: testSettings(),
-		Life:     life,
-		Asker:    asker,
-		Now:      clk.Now,
-	})
+	cfg.Root, cfg.Settings, cfg.Life, cfg.Asker, cfg.Now = root, testSettings(), life, asker, clk.Now
+	if cfg.ControlDir == "" {
+		cfg.ControlDir = t.TempDir() // no status socket: front reads as not running
+	}
+	srv, err := New(cfg)
 	if err != nil {
 		t.Fatalf("adminweb.New: %v", err)
 	}

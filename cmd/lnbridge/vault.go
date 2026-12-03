@@ -45,6 +45,8 @@ func vaultMain(stderr io.Writer) int {
 			Life:     life,
 			Asker:    s,
 			Log:      logger,
+			// The status page reads front's status socket.
+			ControlDir: controlDir(),
 		})
 		if err != nil {
 			logger.Printf("admin server: %v", err)

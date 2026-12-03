@@ -1,0 +1,25 @@
+{{define "page-status"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if .IngressDown}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>The phone API has been quiet for {{.QuietDays}} days or more</strong><span>No request reached it through the ingress. The ingress may be down: check its container. With <code>cloudflared</code> at <code>fatal</code> its own log won't say.</span></div></div>{{end}}
+{{if .RotationOwed}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>A rotation is owed</strong><span>A removed phone may still open data from before its removal. Run <code>lnbridge rotate</code> in a terminal on the host.</span></div></div>{{end}}
+{{if .BuildsPaused}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>Builds are paused</strong><span>The phone refused a batch without naming a row. New batches wait for a new version of Bridge or of the app. See the <a href="/ui/outbox">outbox</a>.</span></div></div>{{end}}
+<section class="card">
+  <div class="card-body">
+    <dl class="kv">
+      <dt>Vault</dt><dd>Set up, epoch {{.Epoch}}{{if .Keeping}}; the generation before the last upgrade is kept{{end}}</dd>
+      <dt>Phone</dt><dd>{{if eq .Phone "paired"}}<span class="pill ok">Paired</span> <span class="mono">{{.Recipient}}</span>{{else if eq .Phone "shut-out"}}<span class="pill neg">Shut out</span> <span class="mono">{{.Recipient}}</span>{{else}}<span class="pill warn">Not paired</span> Run <code>lnbridge pair</code> in a terminal on the host.{{end}}</dd>
+      <dt>Rotation owed</dt><dd>{{if .RotationOwed}}Yes{{else}}No{{end}}</dd>
+      <dt>Builds paused</dt><dd>{{if .BuildsPaused}}Yes{{else}}No{{end}}</dd>
+      <dt>Rows left out</dt><dd>{{if .RowsLeftOut}}Yes: see the <a href="/ui/outbox">outbox</a>{{else}}No{{end}}</dd>
+      {{if .FrontRunning}}
+      <dt>Last phone request</dt><dd>{{.LastPhone}}</dd>
+      <dt>Last admin request</dt><dd>{{.LastAdmin}}</dd>
+      {{else}}
+      <dt>Requests</dt><dd>Bridge's front process didn't answer, so the last requests are unknown.</dd>
+      {{end}}
+    </dl>
+  </div>
+</section>
+{{end}}
+{{template "shell-close" .}}{{end}}

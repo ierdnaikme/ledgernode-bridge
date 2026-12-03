@@ -49,6 +49,8 @@ type Config struct {
 	Asker    limits.Asker
 	Now      func() time.Time
 	Log      *log.Logger
+	// ControlDir holds front's status socket, which the status page reads.
+	ControlDir string
 }
 
 // Server serves the admin page over connections handed in by front.
@@ -59,6 +61,7 @@ type Server struct {
 	asker    limits.Asker
 	now      func() time.Time
 	log      *log.Logger
+	control  string
 
 	csrf     bootCSRF
 	sessions *sessionStore
@@ -97,6 +100,7 @@ func New(cfg Config) (*Server, error) {
 		asker:    cfg.Asker,
 		now:      cfg.Now,
 		log:      cfg.Log,
+		control:  cfg.ControlDir,
 		csrf:     csrf,
 		sessions: newSessionStore(),
 		mux:      http.NewServeMux(),

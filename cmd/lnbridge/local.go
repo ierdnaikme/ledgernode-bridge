@@ -9,10 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
-	"github.com/ierdnaikme/ledgernode-bridge/internal/gate"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/statusreport"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 )
 
@@ -23,51 +22,42 @@ func statusMain(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "usage: lnbridge status")
 		return 2
 	}
-	root := dataRoot()
-	if !root.HasVault() {
-		_, _ = fmt.Fprintln(stdout, "Vault: not set up")
-	} else {
-		g, p, err := gate.Current(root)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "status: %v\n", err)
-			return 1
-		}
-		if p.Keep != "" {
-			_, _ = fmt.Fprintf(stdout, "Vault: set up (epoch %d, keeping previous generation)\n", g.Epoch)
-		} else {
-			_, _ = fmt.Fprintf(stdout, "Vault: set up (epoch %d)\n", g.Epoch)
-		}
-		switch {
-		case g.Pairing == nil:
-			_, _ = fmt.Fprintln(stdout, "Phone: not paired")
-		case !markers.HasDir(root, g.ConnectorID):
-			_, _ = fmt.Fprintf(stdout, "Phone: shut out (%s; markers directory missing)\n", g.Pairing.RecipientID)
-		case markers.Refused(root, g.ConnectorID, g.Pairing.RecipientID):
-			_, _ = fmt.Fprintf(stdout, "Phone: shut out (%s)\n", g.Pairing.RecipientID)
-		default:
-			_, _ = fmt.Fprintf(stdout, "Phone: paired (%s)\n", g.Pairing.RecipientID)
-		}
-		owed, err := vault.RotationOwedOnDisk(root)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "status: %v\n", err)
-			return 1
-		}
-		_, _ = fmt.Fprintf(stdout, "Rotation owed: %s\n", yesNo(owed))
-		_, _ = fmt.Fprintf(stdout, "Builds paused: %s\n", yesNo(g.BuildsPaused))
-		_, _ = fmt.Fprintf(stdout, "Rows left out: %s\n", yesNo(g.RowsLeftOut))
-	}
-
-	st, running, err := control.ReadStatus(controlDir())
+	r, err := statusreport.Read(dataRoot(), controlDir())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "status: %v\n", err)
 		return 1
 	}
-	if !running {
+	if !r.SetUp {
+		_, _ = fmt.Fprintln(stdout, "Vault: not set up")
+	} else {
+		if r.Keeping {
+			_, _ = fmt.Fprintf(stdout, "Vault: set up (epoch %d, keeping previous generation)\n", r.Epoch)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "Vault: set up (epoch %d)\n", r.Epoch)
+		}
+		switch {
+		case r.Phone == statusreport.NotPaired:
+			_, _ = fmt.Fprintln(stdout, "Phone: not paired")
+		case r.MarkersMissing:
+			_, _ = fmt.Fprintf(stdout, "Phone: shut out (%s; markers directory missing)\n", r.Recipient)
+		case r.Phone == statusreport.ShutOut:
+			_, _ = fmt.Fprintf(stdout, "Phone: shut out (%s)\n", r.Recipient)
+		default:
+			_, _ = fmt.Fprintf(stdout, "Phone: paired (%s)\n", r.Recipient)
+		}
+		_, _ = fmt.Fprintf(stdout, "Rotation owed: %s\n", yesNo(r.RotationOwed))
+		_, _ = fmt.Fprintf(stdout, "Builds paused: %s\n", yesNo(r.BuildsPaused))
+		_, _ = fmt.Fprintf(stdout, "Rows left out: %s\n", yesNo(r.RowsLeftOut))
+	}
+	if !r.FrontRunning {
 		_, _ = fmt.Fprintln(stdout, "Front: not running")
 		return 0
 	}
-	_, _ = fmt.Fprintf(stdout, "Last phone request (8787): %s\n", formatTime(st.Phone))
-	_, _ = fmt.Fprintf(stdout, "Last admin request (8788): %s\n", formatTime(st.Admin))
+	_, _ = fmt.Fprintf(stdout, "Last phone request (8787): %s\n", formatTime(r.LastPhone))
+	_, _ = fmt.Fprintf(stdout, "Last admin request (8788): %s\n", formatTime(r.LastAdmin))
+	if r.IngressMayBeDown(time.Now()) {
+		_, _ = fmt.Fprintln(stdout, "The phone API has had no request through the ingress for a long time: the ingress may be down.")
+	}
 	return 0
 }
 
