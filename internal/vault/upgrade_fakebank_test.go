@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
@@ -182,5 +183,79 @@ func TestFirstDeliveryAfterUpgradeEndsKeep(t *testing.T) {
 	}
 	if _, err := os.Stat(root.GenerationDir(oldGen)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("kept generation %s was not deleted after first delivery: %v", oldGen, err)
+	}
+}
+
+// An I/O error while the upgrade writes the pointer never deletes the generation the pointer names.
+// After the rename (a failed directory sync, say) the pointer already names the new generation, so it
+// must stay and open; before the rename (the control) the pointer still names the old one, the new
+// generation is removed, and the next open upgrades again.
+func TestUpgradePointerErrorKeepsTheGenerationThePointerNames(t *testing.T) {
+	LightArgon2ForTests()
+	const pass = "correct-horse-battery-staple-99"
+	for _, c := range []struct {
+		point   string
+		flipped bool
+	}{
+		{"pointer.synced", false},
+		{"pointer.renamed", true},
+		{"pointer.dirsynced", true},
+	} {
+		t.Run(c.point, func(t *testing.T) {
+			root := vaultfs.Root{Data: t.TempDir(), Identity: t.TempDir()}
+			ctx := t.Context()
+			t.Setenv("LNB_TEST_EXTRA_MIGRATION", "")
+			if _, err := Setup(ctx, root, []byte(pass), time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			before, err := root.ReadPointer()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			t.Setenv("LNB_TEST_EXTRA_MIGRATION", "1")
+			injected := errors.New("injected I/O error")
+			restore := durable.SetHooks(durable.Hooks{Point: func(name string) error {
+				if name == c.point {
+					return injected
+				}
+				return nil
+			}})
+			s, err := Open(ctx, root, Passphrase([]byte(pass)), time.Now())
+			restore()
+			if err == nil {
+				_ = s.Close()
+				t.Fatal("the upgrade succeeded through the injected error")
+			}
+
+			p, err := root.ReadPointer()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if flipped := p.Current != before.Current; flipped != c.flipped {
+				t.Fatalf("pointer flipped %v, want %v", flipped, c.flipped)
+			}
+			if _, err := os.Stat(root.GenerationDir(p.Current)); err != nil {
+				t.Fatalf("the generation the pointer names is gone: %v", err)
+			}
+			gens, err := root.Generations()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !c.flipped && len(gens) != 1 {
+				t.Fatalf("a failed upgrade left generations %v", gens)
+			}
+
+			if err := Start(root); err != nil {
+				t.Fatal(err)
+			}
+			s, err = Open(ctx, root, Passphrase([]byte(pass)), time.Now())
+			if err != nil {
+				t.Fatalf("the next open: %v", err)
+			}
+			if err := s.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

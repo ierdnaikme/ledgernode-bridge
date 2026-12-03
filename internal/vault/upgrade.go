@@ -86,6 +86,13 @@ func (s *Session) migrateToNewGeneration(ctx context.Context, oldDB *sqlcipher.D
 	next := vaultfs.Pointer{Current: newGen, Keep: oldGen}
 	if err := s.root.WritePointer(next); err != nil {
 		_ = newDB.Close()
+		// Whether the flip happened is the pointer's to say: an error after the rename, such as a
+		// failed directory sync, leaves it naming the new generation, which must then stay. Remove
+		// the new generation only while the pointer still names the old one; Start removes any
+		// generation the pointer doesn't name.
+		if p, readErr := s.root.ReadPointer(); readErr != nil || p.Current != oldGen {
+			cleanup = false
+		}
 		return nil, err
 	}
 	cleanup = false
