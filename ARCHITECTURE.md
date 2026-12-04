@@ -93,7 +93,7 @@ fixes what the gate holds, not its encoding; this is the encoding Bridge chose.
 ## Deployment
 
 `deploy/compose.yaml` runs the core, which has no profile and always runs, and one ingress chosen by
-`COMPOSE_PROFILES`: `tailscale` (Serve, configured by `deploy/tailscale/serve.json`), `cloudflare` (`cloudflared`)
+`COMPOSE_PROFILES`: `tailscale` (Serve, configured by the `x-serve-config` block in the compose file itself), `cloudflare` (`cloudflared`)
 or `caddy` (`deploy/caddy/Caddyfile`). They share one private network; only Caddy publishes host ports.
 `deploy/compose.release.yaml` is the same file with the core's source build replaced by the published image,
 pinned by tag and digest. `deploy/compose.loopback.yaml` adds the SSH-tunnel port to either. `deploy/compose_test.go` parses these files and checks

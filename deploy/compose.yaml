@@ -4,6 +4,26 @@
 # The guides in docs/guide/ explain each setting.
 name: ledgernode-bridge
 
+# Tailscale Serve: https on 443 to the phone API and on 8443 to the admin page, Funnel off on both.
+# The tailscale service writes it into a tmpfs at start (see its entrypoint), so this file needs no
+# folder beside it and runs from any directory, such as a compose manager's. $$ keeps
+# ${TS_CERT_DOMAIN} for Tailscale to fill in.
+x-serve-config: &serve-config |
+  {
+    "TCP": {
+      "443": { "HTTPS": true },
+      "8443": { "HTTPS": true }
+    },
+    "Web": {
+      "$${TS_CERT_DOMAIN}:443": { "Handlers": { "/": { "Proxy": "http://bridge:8787" } } },
+      "$${TS_CERT_DOMAIN}:8443": { "Handlers": { "/": { "Proxy": "http://bridge:8788" } } }
+    },
+    "AllowFunnel": {
+      "$${TS_CERT_DOMAIN}:443": false,
+      "$${TS_CERT_DOMAIN}:8443": false
+    }
+  }
+
 services:
   # The core. It has no profile, so it always runs, and it publishes no host port: only the ingress
   # on the private network below reaches it.
@@ -78,19 +98,29 @@ services:
       TS_HOSTNAME: bridge
       TS_KUBE_SECRET: ""
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      LNB_TAILSCALE_SERVE_CONFIG: *serve-config
       TS_SERVE_CONFIG: /config/serve.json
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "true"
+    # Writes the Serve configuration above into the /config tmpfs, then starts the image's own
+    # program.
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        umask 077
+        printf '%s\n' "$${LNB_TAILSCALE_SERVE_CONFIG}" > "$${TS_SERVE_CONFIG}"
+        exec /usr/local/bin/containerboot
     volumes:
       - tailscale-state:/var/lib/tailscale
-      # A directory, so Serve sees the file change when it is replaced.
-      - ./tailscale:/config:ro
     networks:
       - core
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
       - /var/run/tailscale:rw,nosuid,nodev,noexec,size=16m,mode=0755
+      - /config:rw,nosuid,nodev,noexec,size=1m,mode=0700
     cap_drop:
       - ALL
     security_opt:

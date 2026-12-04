@@ -61,10 +61,23 @@ ingress may be down.
 
 ## On Unraid
 
-Install the Docker Compose plugin, clone the repository onto the array or a pool, and run the commands above from
-Unraid's terminal or over SSH. Bridge's commands don't work in the container's console, which needs a shell the image
-doesn't have. Don't use a web terminal reached through Cloudflare for `setup`, `pair`, `gocardless` or
-`recovery-code`: it is a web page, and those secrets must not pass through one.
+Either of two ways:
+
+- **A compose manager** (Compose Manager or Compose Manager Plus, from the Apps tab): add a stack, paste
+  `deploy/compose.release.yaml` as its compose file and your settings as its `.env`, without a `COMPOSE_FILE` line,
+  then Compose Up. The file needs nothing beside it. The stack's folder is on the flash drive by default, which is
+  fine: it holds only those two files, and the vault lives in Docker's volumes. The manager doesn't check for
+  updates of an image pinned by digest: to upgrade, replace the `image:` line and Compose Up again.
+- **The repository**: install the Docker Compose plugin, clone the repository onto the array or a pool, and run the
+  commands above from Unraid's terminal or over SSH.
+
+Docker warns on Unraid that the kernel doesn't support swap limits. That is harmless only while the server has no
+swap: `cat /proc/swaps` must show nothing below its header. `scripts/check-host.sh` checks this, and needs the
+repository.
+
+Run Bridge's commands from Unraid's terminal or over SSH. They don't work in the container's console, which needs
+a shell the image doesn't have. Don't use a web terminal reached through Cloudflare for `setup`, `pair`,
+`gocardless` or `recovery-code`: it is a web page, and those secrets must not pass through one.
 
 ## An SSH tunnel
 

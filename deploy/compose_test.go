@@ -317,7 +317,8 @@ func TestEnvExampleListsEveryVariable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := regexp.MustCompile(`\$\{([A-Z_][A-Z0-9_]*)`)
+	// $${NAME} is the container's own variable, which compose passes through as ${NAME}.
+	ref := regexp.MustCompile(`(?:^|[^$])\$\{([A-Z_][A-Z0-9_]*)`)
 	for _, f := range files {
 		if !strings.HasPrefix(f.Name(), "compose.") || !strings.HasSuffix(f.Name(), ".yaml") || strings.HasPrefix(f.Name(), "compose.test") {
 			continue
@@ -444,9 +445,22 @@ func TestOneIngressPerProfile(t *testing.T) {
 	}
 }
 
-func serveConfig(t *testing.T, path string) tree {
+// serveScript is the tailscale service's entrypoint script: it writes the Serve configuration from
+// the compose file into the /config tmpfs, then runs the image's own program.
+const serveScript = "umask 077\n" +
+	"printf '%s\\n' \"$${LNB_TAILSCALE_SERVE_CONFIG}\" > \"$${TS_SERVE_CONFIG}\"\n" +
+	"exec /usr/local/bin/containerboot\n"
+
+// serveConfig parses the Serve configuration the tailscale service carries, as Tailscale reads it
+// once compose has turned each $$ into $.
+func serveConfig(t *testing.T, c tree) tree {
 	t.Helper()
-	return load(t, path) // JSON is YAML
+	raw, _ := mapping(service(c, "tailscale")["environment"])["LNB_TAILSCALE_SERVE_CONFIG"].(string)
+	var serve tree
+	if err := yaml.Unmarshal([]byte(strings.ReplaceAll(raw, "$$", "$")), &serve); err != nil { // JSON is YAML
+		t.Fatalf("the Serve configuration: %v", err)
+	}
+	return serve
 }
 
 // tailscaleRules lists every rule the tailscale profile breaks.
@@ -455,8 +469,21 @@ func tailscaleRules(c, serve tree) []string {
 	fail := func(format string, args ...any) { bad = append(bad, fmt.Sprintf(format, args...)) }
 	s := service(c, "tailscale")
 	env := mapping(s["environment"])
-	if env["TS_SERVE_CONFIG"] != "/config/serve.json" || !slices.Contains(list(s["volumes"]), "./tailscale:/config:ro") {
-		fail("Serve's configuration must be mounted read-only as a directory")
+	// The configuration travels in the compose file, so the file runs from any directory: a folder
+	// mounted from beside it would be created empty where it is missing, and Serve would answer nothing.
+	raw, _ := env["LNB_TAILSCALE_SERVE_CONFIG"].(string)
+	if raw == "" || env["TS_SERVE_CONFIG"] != "/config/serve.json" ||
+		!slices.Equal(list(s["entrypoint"]), []string{"/bin/sh", "-eu", "-c", serveScript}) {
+		fail("the entrypoint writes Serve's configuration from the compose file to /config/serve.json")
+	}
+	if strings.Count(raw, "${") != strings.Count(raw, "$${") {
+		fail("Serve's configuration must write $${TS_CERT_DOMAIN}, or compose fills it in with nothing")
+	}
+	if !slices.ContainsFunc(list(s["tmpfs"]), func(m string) bool { return strings.HasPrefix(m, "/config:") }) {
+		fail("/config is a tmpfs")
+	}
+	if v := list(s["volumes"]); !slices.Equal(v, []string{"tailscale-state:/var/lib/tailscale"}) {
+		fail("Tailscale mounts only its state volume, nothing from the host, not %v", v)
 	}
 	if env["TS_HOSTNAME"] != "bridge" {
 		fail("the node must be named bridge, so the phone name is bridge.<tailnet>.ts.net")
@@ -503,7 +530,8 @@ func tailscaleRules(c, serve tree) []string {
 func TestTailscaleProfile(t *testing.T) {
 	t.Parallel()
 	for _, file := range files {
-		if bad := tailscaleRules(load(t, file), serveConfig(t, "tailscale/serve.json")); len(bad) > 0 {
+		c := load(t, file)
+		if bad := tailscaleRules(c, serveConfig(t, c)); len(bad) > 0 {
 			t.Errorf("%s: the tailscale profile breaks:\n%s", file, strings.Join(bad, "\n"))
 		}
 	}
@@ -529,8 +557,22 @@ func TestTailscaleProfileRefuses(t *testing.T) {
 		},
 		"a second profile":     func(c, _ tree) { service(c, "tailscale")["profiles"] = []any{"tailscale", "caddy"} },
 		"the core's namespace": func(c, _ tree) { service(c, "tailscale")["network_mode"] = "service:bridge" },
-		"a file mount": func(c, _ tree) {
-			service(c, "tailscale")["volumes"] = []any{"tailscale-state:/var/lib/tailscale", "./tailscale/serve.json:/config/serve.json:ro"}
+		"a folder from the host": func(c, _ tree) {
+			service(c, "tailscale")["volumes"] = []any{"tailscale-state:/var/lib/tailscale", "./tailscale:/config:ro"}
+		},
+		"the image's entrypoint": func(c, _ tree) { delete(service(c, "tailscale"), "entrypoint") },
+		"another script": func(c, _ tree) {
+			service(c, "tailscale")["entrypoint"] = []any{"/bin/sh", "-eu", "-c", "exec /usr/local/bin/containerboot\n"}
+		},
+		"no configuration": func(c, _ tree) {
+			delete(mapping(service(c, "tailscale")["environment"]), "LNB_TAILSCALE_SERVE_CONFIG")
+		},
+		"an unescaped domain": func(c, _ tree) {
+			env := mapping(service(c, "tailscale")["environment"])
+			env["LNB_TAILSCALE_SERVE_CONFIG"] = strings.ReplaceAll(env["LNB_TAILSCALE_SERVE_CONFIG"].(string), "$${", "${")
+		},
+		"/config on the root": func(c, _ tree) {
+			service(c, "tailscale")["tmpfs"] = []any{"/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777", "/var/run/tailscale:rw,nosuid,nodev,noexec,size=16m,mode=0755"}
 		},
 		"kernel networking":     func(c, _ tree) { mapping(service(c, "tailscale")["environment"])["TS_USERSPACE"] = "false" },
 		"a writable root":       func(c, _ tree) { delete(service(c, "tailscale"), "read_only") },
@@ -538,7 +580,8 @@ func TestTailscaleProfileRefuses(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c, s := load(t, "compose.yaml"), serveConfig(t, "tailscale/serve.json")
+			c := load(t, "compose.yaml")
+			s := serveConfig(t, c)
 			change(c, s)
 			if len(tailscaleRules(c, s)) == 0 {
 				t.Fatal("accepted")
