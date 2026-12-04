@@ -32,8 +32,29 @@ fail() {
 env_file="${root}/deploy/.env.owner-run"
 [[ -f "${work}/env-file" ]] && env_file="$(cat "${work}/env-file")"
 
+# setting NAME: the value the settings file gives NAME, read as scripts/check-host.sh and Compose
+# read it: an "export" before the name is ignored, the last assignment wins, quotes are removed, and
+# an unquoted value ends at " #".
 setting() {
-  sed -n "s/^[[:space:]]*$1=//p" "${env_file}" | tail -n 1 | sed 's/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'
+  awk -v name="$1" '
+    {
+      line = $0
+      sub(/^[[:space:]]*(export[[:space:]]+)?/, "", line)
+      if (index(line, name "=") != 1) next
+      value = substr(line, length(name) + 2)
+      first = substr(value, 1, 1)
+      if (first == "\"" || first == "\047") {
+        rest = substr(value, 2)
+        end = index(rest, first)
+        value = end ? substr(rest, 1, end - 1) : rest
+      } else {
+        sub(/[[:space:]]+#.*$/, "", value)
+        sub(/[[:space:]]+$/, "", value)
+      }
+      found = value
+    }
+    END { printf "%s", found }
+  ' "${env_file}"
 }
 
 compose() {
@@ -79,6 +100,8 @@ case "${1:-}" in
   up)
     shift
     if [[ "${1:-}" == --env ]]; then
+      [[ -n "${2:-}" ]] || fail "usage: scripts/owner-run.sh up [--env FILE]"
+      [[ -f "$2" ]] || fail "no settings file at $2"
       env_file="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
     fi
     [[ -f "${env_file}" ]] || fail "no settings file at ${env_file}: copy deploy/.env.example there and fill it in"
@@ -131,6 +154,17 @@ case "${1:-}" in
       [[ "${ingress}" == cloudflared ]] || fail "--control is for cloudflare: Tailscale has no level that logs a path, and CI checks Caddy's"
       # The control: cloudflared at its default level, which logs a failed request's address.
       printf 'services:\n  cloudflared:\n    command: [tunnel, --no-autoupdate, --loglevel, info, run]\n' > "${work}/loud.yaml"
+      # At info, cloudflared logs a real callback's whole address: put it back at fatal however this
+      # run ends, a failure or Ctrl-C included.
+      quiet_again() {
+        if compose up -d --force-recreate cloudflared >/dev/null 2>&1; then
+          echo "cloudflared is back at fatal."
+        else
+          echo "owner-run: cloudflared may still log at info; run: scripts/owner-run.sh callbacks" >&2
+        fi
+      }
+      trap quiet_again EXIT
+      trap 'exit 130' INT TERM
       compose -f "${work}/loud.yaml" up -d --force-recreate cloudflared >/dev/null
       label="control (cloudflared at info)"
     else
@@ -139,10 +173,16 @@ case "${1:-}" in
     fi
     since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     sleep 15
+    healthy=""
     for _ in {1..60}; do
-      [[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "https://$(setting LNB_PHONE_HOST)/healthz" || true)" == 200 ]] && break
+      if [[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "https://$(setting LNB_PHONE_HOST)/healthz" || true)" == 200 ]]; then
+        healthy=yes
+        break
+      fi
       sleep 2
     done
+    # A callback that never reaches the ingress leaves its log empty, which would read as a pass.
+    [[ -n "${healthy}" ]] || fail "https://$(setting LNB_PHONE_HOST)/healthz never answered 200 through ${ingress}"
     state="$(rand)" code="$(rand)" gc="$(rand)"
     printf '%s\n' "${state}" "${code}" "${gc}" /eb/callback /gc/callback > "${work}/secrets"
 
@@ -180,15 +220,15 @@ case "${1:-}" in
       result "callbacks, ${label}: the ingress log holds a state, code or path (${lines} lines)"
     else
       result "callbacks, ${label}: no state, code or path in the ingress log (${lines} lines)"
+      # The control must find what it looks for, or the search proves nothing.
+      if [[ "${2:-}" == --control ]]; then
+        fail "the control failed: cloudflared at info logged no state, code or path (${lines} lines), so the search is blind"
+      fi
     fi
     if grep -F -q -f "${work}/secrets" "${work}/logs/bridge.log"; then
       result "callbacks, ${label}: the core's log holds a state, code or path"
     else
       result "callbacks, ${label}: no state, code or path in the core's log"
-    fi
-    if [[ "${2:-}" == --control ]]; then
-      compose up -d --force-recreate cloudflared >/dev/null
-      echo "cloudflared is back at fatal."
     fi
     ;;
 

@@ -273,6 +273,21 @@ func ingressRules(c tree, profile string) []string {
 	if _, ok := s["ports"]; ok && profile != "caddy" {
 		fail("%s must not publish a port", name)
 	}
+	// The ingress carries passphrases, cookies, callback codes and device tokens in plaintext.
+	if s["mem_limit"] == nil || !reflect.DeepEqual(s["mem_limit"], s["memswap_limit"]) {
+		fail("%s's memory limit must equal its memory-plus-swap limit", name)
+	}
+	if core := mapping(mapping(s["ulimits"])["core"]); core["soft"] != 0 || core["hard"] != 0 {
+		fail("%s's core dumps must be off", name)
+	}
+	for _, m := range list(s["tmpfs"]) {
+		_, opts, _ := strings.Cut(m, ":")
+		for _, opt := range []string{"nosuid", "nodev", "noexec"} {
+			if !slices.Contains(strings.Split(opts, ","), opt) {
+				fail("%s's tmpfs %s must have %s", name, m, opt)
+			}
+		}
+	}
 	return bad
 }
 
@@ -375,6 +390,9 @@ func TestTailscaleProfileRefuses(t *testing.T) {
 		"a host port":          func(c, _ tree) { service(c, "tailscale")["ports"] = []any{"443:443"} },
 		"an image by tag only": func(c, _ tree) { service(c, "tailscale")["image"] = "tailscale/tailscale:v1.104.2" },
 		"the hostname bridge":  func(c, _ tree) { service(c, "tailscale")["hostname"] = "bridge" },
+		"an executable tmpfs": func(c, _ tree) {
+			service(c, "tailscale")["tmpfs"] = []any{"/tmp:size=16m,mode=1777", "/var/run/tailscale:rw,nosuid,nodev,noexec,size=16m,mode=0755"}
+		},
 		"a second profile":     func(c, _ tree) { service(c, "tailscale")["profiles"] = []any{"tailscale", "caddy"} },
 		"the core's namespace": func(c, _ tree) { service(c, "tailscale")["network_mode"] = "service:bridge" },
 		"a file mount": func(c, _ tree) {
@@ -437,6 +455,8 @@ func TestCloudflareProfileRefuses(t *testing.T) {
 		"an image by tag only": func(c tree) { service(c, "cloudflared")["image"] = "cloudflare/cloudflared:latest" },
 		"no profile":           func(c tree) { delete(service(c, "cloudflared"), "profiles") },
 		"a writable root":      func(c tree) { service(c, "cloudflared")["read_only"] = false },
+		"swap":                 func(c tree) { service(c, "cloudflared")["memswap_limit"] = "1g" },
+		"core dumps":           func(c tree) { delete(service(c, "cloudflared"), "ulimits") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -471,9 +491,20 @@ func caddyRules(c tree, caddyfile string) []string {
 			fail("the Caddyfile lacks %q", want)
 		}
 	}
+	// Only the global options block, a bare "{" at the top, may hold "log default": there it sets the
+	// error log's filter. A "log" anywhere else is an access log, however it is indented.
+	depth, global := 0, false
 	for _, line := range strings.Split(caddyfile, "\n") {
-		if f := strings.Fields(line); len(f) > 0 && (f[0] == "log" && line[0] == '\t' && !strings.HasPrefix(line, "\tlog default") || f[0] == "debug") {
+		if f := strings.Fields(line); len(f) > 0 && (f[0] == "debug" ||
+			f[0] == "log" && (!global || depth != 1 || len(f) < 2 || f[1] != "default")) {
 			fail("the Caddyfile must have no access log and no debug: %q", line)
+		}
+		if depth == 0 && strings.TrimSpace(line) == "{" {
+			global = true
+		}
+		depth += strings.Count(line, "{") - strings.Count(line, "}")
+		if depth == 0 {
+			global = false
 		}
 		if strings.Contains(line, "8789") {
 			fail("the ingress never forwards to 8789")
@@ -513,10 +544,20 @@ func TestCaddyProfileRefuses(t *testing.T) {
 		"an access log": func(_ tree, f string) string {
 			return strings.Replace(f, "\treverse_proxy bridge:8787\n", "\treverse_proxy bridge:8787\n\tlog\n", 1)
 		},
+		"an access log indented with spaces": func(_ tree, f string) string {
+			return strings.Replace(f, "\treverse_proxy bridge:8787\n", "\treverse_proxy bridge:8787\n    log\n", 1)
+		},
+		"an access log named default": func(_ tree, f string) string {
+			return strings.Replace(f, "\treverse_proxy bridge:8788\n", "\treverse_proxy bridge:8788\n\tlog default\n", 1)
+		},
 		"debug":             func(_ tree, f string) string { return strings.Replace(f, "\tadmin off\n", "\tadmin off\n\tdebug\n", 1) },
 		"the admin API":     func(_ tree, f string) string { return strings.Replace(f, "\tadmin off\n", "", 1) },
 		"the loopback port": func(_ tree, f string) string { return strings.Replace(f, "bridge:8788", "bridge:8789", 1) },
 		"an image by tag":   func(c tree, f string) string { service(c, "caddy")["image"] = "caddy:2"; return f },
+		"core dumps": func(c tree, f string) string {
+			mapping(mapping(service(c, "caddy")["ulimits"])["core"])["hard"] = 1
+			return f
+		},
 		"a file mount": func(c tree, f string) string {
 			service(c, "caddy")["volumes"] = []any{"./caddy/Caddyfile:/etc/caddy/Caddyfile:ro"}
 			return f

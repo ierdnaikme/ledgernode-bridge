@@ -151,3 +151,19 @@ jobs:
       # and spoofed client addresses must reach the core as one.
       - name: Run the end-to-end scenarios through Caddy
         run: scripts/e2e.sh --profile caddy
+
+  release-image:
+    name: Release image
+    needs: tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The image as released: no fake bank in the binary, the unprivileged user, the binary's mode,
+      # no shell, no exposed port, and an exec health check that passes.
+      - name: Check the release image
+        run: scripts/test-container.sh

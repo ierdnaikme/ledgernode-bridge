@@ -138,7 +138,10 @@ case "${profile}" in
 esac
 
 if [[ "${profile}" == cloudflare ]]; then
-  if [[ "${phone#*.}" != "${admin#*.}" ]]; then
+  if [[ "${phone#*.}" != *.* || "${admin#*.}" != *.* ]]; then
+    # foo.com and bar.com share "com", which is no domain of the owner's.
+    fail "with cloudflare, both names must sit one level below your domain, such as bridge.example.com and bridge-admin.example.com"
+  elif [[ "${phone#*.}" != "${admin#*.}" ]]; then
     fail "with cloudflare, both names must sit one level below the same domain, such as bridge.example.com and bridge-admin.example.com: the free certificate covers one level"
   else
     pass "both names sit one level below ${phone#*.}"
@@ -224,10 +227,13 @@ version_at_least() {
   local -a have want
   read -r -a have <<<"${1%%[-+]*}"
   read -r -a want <<<"$2"
-  local i
+  local i h w
   for i in 0 1 2; do
-    ((${have[i]:-0} > ${want[i]:-0})) && return 0
-    ((${have[i]:-0} < ${want[i]:-0})) && return 1
+    # Digits only, read in base 10: "08" is eight, not a bad octal number.
+    h="${have[i]//[^0-9]/}" w="${want[i]//[^0-9]/}"
+    h=$((10#${h:-0})) w=$((10#${w:-0}))
+    ((h > w)) && return 0
+    ((h < w)) && return 1
   done
   return 0
 }
@@ -270,13 +276,16 @@ else
   fail "docker compose refuses the files or settings: run docker compose config in deploy/ to see why"
 fi
 
+# Whether or not the core runs already: a host switching an installation to tailscale has a core
+# but no Tailscale node yet.
+if [[ "${profile}" == tailscale && -z "${auth_key}" ]] &&
+  ! docker volume inspect "${project}_tailscale-state" >/dev/null 2>&1; then
+  fail "TS_AUTHKEY is empty and the node has never signed in: the first start needs it"
+fi
+
 state="$(docker inspect --format '{{.State.Status}}' bridge 2>/dev/null)"
 if [[ -z "${state}" ]]; then
   info "the bridge container doesn't exist yet: start Bridge, then run this again for the container checks"
-  if [[ "${profile}" == tailscale && -z "${auth_key}" ]] &&
-    ! docker volume inspect "${project}_tailscale-state" >/dev/null 2>&1; then
-    fail "TS_AUTHKEY is empty and the node has never signed in: the first start needs it"
-  fi
 else
   if [[ "${state}" == running ]]; then
     pass "the bridge container is running"

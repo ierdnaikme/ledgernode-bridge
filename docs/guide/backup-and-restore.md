@@ -27,13 +27,14 @@ On a new host, install as usual (with the same profile and names) and run `docke
 
 ```bash
 docker compose stop bridge
-docker run --rm -i -v ledgernode-bridge_data:/data alpine:3 \
+docker run --rm -i -v ledgernode-bridge_data:/data \
+  alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc \
   sh -c 'rm -rf /data/vault && tar -xf - -C /data && chown -R 65532:65532 /data/vault' < bridge-backup.tar
 docker compose start bridge
 docker exec -it bridge lnbridge pair
 ```
 
-Any small image with `tar` does instead of `alpine:3`. `pair` asks for the passphrase of the backup and pairs your
+The image is Alpine 3.25, pinned by digest; any small image with `tar` does instead. `pair` asks for the passphrase of the backup and pairs your
 phone again; it always does, because a restored vault starts its files over. The banks stay connected, as the backup
 knew them.
 

@@ -149,10 +149,12 @@ echo "Control, the admin name on 8788: accepted"
 
 rand() { od -An -tx1 -N12 /dev/urandom | tr -d ' \n'; }
 
-# browse <seconds> <path>: a browser on the outside network asks Caddy for the phone name's path.
+# browse <seconds> <path>: a browser on the outside network asks Caddy for the phone name's path. It
+# sends an Authorization and a Cookie header holding sentinels, which no log may hold either.
 browse() {
   docker run --rm --network "${project}_outside" --entrypoint curl "${caddy_image}" \
-    -sk -m "$1" -o /dev/null "https://bridge.example.com$2" || true
+    -sk -m "$1" -o /dev/null -H "Authorization: Bearer ${bearer}" -H "Cookie: __Host-lnb=${cookie}" \
+    "https://bridge.example.com$2" || true
 }
 
 wait_until_served() {
@@ -173,8 +175,8 @@ fail_callbacks() {
   wait_until_served
   local core state code gc
   core="$("${compose[@]}" ps -q bridge)"
-  state="$(rand)" code="$(rand)" gc="$(rand)"
-  printf '%s\n' "${state}" "${code}" "${gc}" /eb/callback /gc/callback > "${work}/secrets"
+  state="$(rand)" code="$(rand)" gc="$(rand)" bearer="$(rand)" cookie="$(rand)"
+  printf '%s\n' "${state}" "${code}" "${gc}" "${bearer}" "${cookie}" /eb/callback /gc/callback > "${work}/secrets"
 
   # The core stopped.
   "${compose[@]}" stop bridge >/dev/null 2>&1
@@ -208,12 +210,12 @@ fail_callbacks "${work}/caddy.test/Caddyfile"
 errors="$(grep -c '"level":"error"' "${work}/caddy.log" || true)"
 [[ "${errors}" -gt 0 ]] || fail "Caddy logged none of the failures, so the search below proves nothing"
 if grep -F -f "${work}/secrets" "${work}/caddy.log" >/dev/null; then
-  fail "Caddy's log holds a callback's state, code or path"
+  fail "Caddy's log holds a callback's state, code or path, or a request's credentials"
 fi
 if "${compose[@]}" logs bridge 2>&1 | grep -F -f "${work}/secrets" >/dev/null; then
   fail "the core's log holds a callback's state, code or path"
 fi
-echo "Caddy's log: ${errors} failures, no state, code or path"
+echo "Caddy's log: ${errors} failures, no state, code, path or credentials"
 
 echo "Control: the same without the log filter..."
 python3 -c '

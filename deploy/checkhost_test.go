@@ -90,6 +90,8 @@ func TestCheckHostRefuses(t *testing.T) {
 		"admin name with a port":   {replace(caddyEnv, "=bridge-admin.example.com", "=bridge-admin.example.com:8443"), "takes no port"},
 		"one name for both":        {replace(caddyEnv, "=bridge-admin.example.com", "=bridge.example.com"), "a name of its own"},
 		"names two levels apart":   {replace(cloudflareEnv, "=bridge-admin.example.com", "=admin.bridge.example.com"), "one level below the same domain"},
+		"two unrelated domains": {replace(replace(cloudflareEnv, "=bridge.example.com", "=example.com"), "=bridge-admin.example.com", "=example.net"),
+			"one level below your domain"},
 		"no tunnel token":          {replace(cloudflareEnv, "TUNNEL_TOKEN=secret-tunnel-token-value", "TUNNEL_TOKEN="), "TUNNEL_TOKEN must hold"},
 		"access neither 0 nor 1":   {replace(cloudflareEnv, "LNB_ACCESS_CONFIRMED=1", "LNB_ACCESS_CONFIRMED=yes"), "LNB_ACCESS_CONFIRMED must be 0 or 1"},
 		"tailscale without 8443":   {replace(tailscaleEnv, "=bridge.example.ts.net:8443", "=bridge.example.ts.net"), "followed by :8443"},

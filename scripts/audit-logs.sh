@@ -16,8 +16,23 @@ cd "$(git rev-parse --show-toplevel)"
 forbidden='amount|balance|currency|iban|remittance|counterparty|description|entry_reference|payload|plaintext|authorization|password|passphrase|device_token|private_key|access_token|refresh_token|secret_id|secret_key|requisition|institution_id|agreement|state=|code='
 sealed='recovery_key|recovery_code|unlock_credential|device_credential|root_key|storage_key|database_key|bearer=|credential=|challenge=|boot_id|slot_id|job_id|export_id'
 
-if matches="$(grep -rEn --include='*.go' --exclude='*_test.go' --exclude-dir=third_party \
-  "(log|logger|Log|logf)\.?(Printf|Print|Println|logf)?\([^\"]*\"[^\"]*(${forbidden}|${sealed})" .)"; then
+# A log call: the log package, a logger or logf, slog, or a print to standard error or output. Case is
+# ignored, so "IBAN" or "Passphrase" in a message counts as much as the lower-case field name.
+logcall="((log|logger|logf|slog)\.?(printf|print|println|logf|info|warn|error|debug)?\(|fprint(f|ln)?\((os\.)?std(err|out),)"
+pattern="${logcall}[^\"]*\"[^\"]*(${forbidden}|${sealed})"
+
+# Control: the pattern catches each kind of call on a line that names a field.
+control="$(mktemp -d)"
+printf '%s\n' 'log.Printf("IBAN %s", v)' 'slog.Info("Passphrase set")' \
+  'fmt.Fprintf(stderr, "the Authorization header %s", h)' >"$control/x.go"
+caught="$(grep -Eic "${pattern}" "$control/x.go" || true)"
+rm -rf "$control"
+if [ "$caught" != 3 ]; then
+  echo "audit-logs: the control failed: the pattern caught $caught of 3 planted log calls"
+  exit 1
+fi
+
+if matches="$(grep -rEin --include='*.go' --exclude='*_test.go' --exclude-dir=third_party "${pattern}" .)"; then
   echo "audit-logs: a production log call names a forbidden field:"
   echo "${matches}"
   exit 1
