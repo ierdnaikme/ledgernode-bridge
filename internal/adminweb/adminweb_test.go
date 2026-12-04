@@ -239,7 +239,7 @@ func TestSignInSessionSignOutAndExpiry(t *testing.T) {
 	}
 	logoutCSRF := extractCSRF(t, rec.Body.String())
 
-	// Registered phase-2 page receives SessionFrom(ctx).
+	// A page registered later receives SessionFrom(ctx).
 	var gotSess *Session
 	srv.Register("GET /ui/test-page", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotSess = SessionFrom(r.Context())
