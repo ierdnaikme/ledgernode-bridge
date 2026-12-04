@@ -70,7 +70,8 @@ func (c *Counter) Blocked(key string) (bool, time.Duration) {
 	}
 	e := el.Value.(*entry) //nolint:forcetypeassert // the list holds entries only
 	now := c.now()
-	if !now.Before(e.start.Add(c.window)) || e.count < c.limit {
+	// As in entryLocked, a clock that went back before the window's start ends the window.
+	if !now.Before(e.start.Add(c.window)) || now.Before(e.start) || e.count < c.limit {
 		return false, 0
 	}
 	return true, e.start.Add(c.window).Sub(now)

@@ -195,10 +195,11 @@ func (s *Store) writeLocked(r *Record) error {
 }
 
 // Find returns the pairing's record for an idempotency key. The same key with another body is
-// ErrConflict.
-func (s *Store) Find(recipient, key wire.UUID, bodySHA256 []byte) (*Record, error) {
+// ErrConflict. A record past its day is deleted first, even if nothing was added since.
+func (s *Store) Find(recipient, key wire.UUID, bodySHA256 []byte, now time.Time) (*Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.pruneLocked(now)
 	for _, r := range s.records {
 		if r.RecipientID == recipient && r.IdempotencyKey == key {
 			if subtle.ConstantTimeCompare(r.BodySHA256, bodySHA256) != 1 {
@@ -224,10 +225,12 @@ func (s *Store) Running() (*Record, bool) {
 	return nil, false
 }
 
-// Get returns a pairing's job.
-func (s *Store) Get(recipient, job wire.UUID) (*Record, bool) {
+// Get returns a pairing's job. A record past its day is deleted first, even if nothing was added
+// since.
+func (s *Store) Get(recipient, job wire.UUID, now time.Time) (*Record, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.pruneLocked(now)
 	r := s.records[job]
 	if r == nil || r.RecipientID != recipient {
 		return nil, false

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +55,32 @@ func getCallback(h http.Handler, target string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+// A flood of callbacks starts at most MaxForwarding trips to the vault process at once; each still
+// gets its page. Once the trips end, the next callback goes through again.
+func TestCallbacksForwardedAtOnceAreBounded(t *testing.T) {
+	var logs bytes.Buffer
+	caller := &heldCaller{release: make(chan struct{})}
+	h, cbs := callbackServer(t, caller, &logs)
+	for i := range MaxForwarding + 5 {
+		if rec := getCallback(h, fmt.Sprintf("/eb/callback?state=STATE-%d&code=CODE", i)); rec.Code != http.StatusOK {
+			t.Fatalf("callback %d: %d", i, rec.Code)
+		}
+	}
+	close(caller.release)
+	cbs.Wait()
+	if n := len(caller.got); n != MaxForwarding {
+		t.Fatalf("%d callbacks passed on, want %d", n, MaxForwarding)
+	}
+	if strings.Count(logs.String(), "dropped") != 5 || strings.Contains(logs.String(), "STATE-") {
+		t.Fatalf("log %q", logs.String())
+	}
+	getCallback(h, "/eb/callback?state=STATE-LAST&code=CODE")
+	cbs.Wait()
+	if n := len(caller.got); n != MaxForwarding+1 {
+		t.Fatalf("after the flood: %d passed on", n)
+	}
 }
 
 func TestCallbackAnswersAtOnceAndPassesTheStateOn(t *testing.T) {

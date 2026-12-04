@@ -32,24 +32,24 @@ func TestRecordsSurviveAndRetriesFindThem(t *testing.T) {
 	if err := s.Add(r); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Find(phone, r.IdempotencyKey, wire.SHA256([]byte("body")))
+	got, err := s.Find(phone, r.IdempotencyKey, wire.SHA256([]byte("body")), t0)
 	if err != nil || got == nil || string(got.Accepted()) != string(api.AcceptedBody(r.JobID, r.ExpiresAt)) {
 		t.Fatalf("a retry: %+v, %v", got, err)
 	}
-	if _, err := s.Find(phone, r.IdempotencyKey, wire.SHA256([]byte("other"))); !errors.Is(err, ErrConflict) {
+	if _, err := s.Find(phone, r.IdempotencyKey, wire.SHA256([]byte("other")), t0); !errors.Is(err, ErrConflict) {
 		t.Fatalf("another body: %v", err)
 	}
 	// Control: another key, or another pairing with the same key, finds nothing.
-	if got, err := s.Find(phone, wire.NewUUID(), wire.SHA256([]byte("body"))); got != nil || err != nil {
+	if got, err := s.Find(phone, wire.NewUUID(), wire.SHA256([]byte("body")), t0); got != nil || err != nil {
 		t.Fatalf("another key: %+v, %v", got, err)
 	}
-	if got, _ := s.Find(wire.NewUUID(), r.IdempotencyKey, wire.SHA256([]byte("body"))); got != nil {
+	if got, _ := s.Find(wire.NewUUID(), r.IdempotencyKey, wire.SHA256([]byte("body")), t0); got != nil {
 		t.Fatal("another pairing's record")
 	}
 	if _, ok := s.Running(); !ok {
 		t.Fatal("a queued job is not running")
 	}
-	if _, ok := s.Get(wire.NewUUID(), r.JobID); ok {
+	if _, ok := s.Get(wire.NewUUID(), r.JobID, t0); ok {
 		t.Fatal("another pairing reads the job")
 	}
 	delivery := wire.NewUUID()
@@ -75,11 +75,11 @@ func TestRecordsSurviveAndRetriesFindThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, ok := s2.Get(phone, r.JobID)
+	got, ok := s2.Get(phone, r.JobID, t0.Add(time.Hour))
 	if !ok || got.State != api.DeliveryReady || got.Class != api.FetchIncomplete || got.DeliveryID != delivery || !got.TerminalAt.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("after a restart: %+v", got)
 	}
-	got, _ = s2.Get(phone, r2.JobID)
+	got, _ = s2.Get(phone, r2.JobID, t0.Add(time.Hour))
 	if got.State != api.Failed || got.Class != api.Interrupted || !got.TerminalAt.Equal(t0.Add(time.Hour)) {
 		t.Fatalf("the running job after a restart: %+v", got)
 	}
@@ -96,12 +96,14 @@ func TestRecordsKeptADay(t *testing.T) {
 	_ = s.Add(r)
 	_ = s.Update(r.JobID, api.NoChanges, api.None, wire.UUID{}, t0)
 	// Control: a day after it ended it is still there.
-	s.Prune(t0.Add(Keep))
-	if _, ok := s.Get(phone, r.JobID); !ok {
+	if _, ok := s.Get(phone, r.JobID, t0.Add(Keep)); !ok {
 		t.Fatal("gone within a day")
 	}
-	s.Prune(t0.Add(Keep + time.Second))
-	if _, ok := s.Get(phone, r.JobID); ok {
+	// Nothing added since: the lookup itself deletes the record past its day.
+	if got, err := s.Find(phone, r.IdempotencyKey, wire.SHA256([]byte("body")), t0.Add(Keep+time.Second)); got != nil || err != nil {
+		t.Fatalf("found beyond a day: %+v, %v", got, err)
+	}
+	if _, ok := s.Get(phone, r.JobID, t0.Add(Keep+time.Second)); ok {
 		t.Fatal("kept beyond a day")
 	}
 	if _, err := os.Stat(filepath.Join(dir, r.JobID.String()+suffix)); !errors.Is(err, os.ErrNotExist) {

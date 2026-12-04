@@ -207,6 +207,26 @@ func TestForgedStoredStatementCountsForNothing(t *testing.T) {
 	}
 }
 
+// A stored file too large to be a statement counts for nothing, like a forged one: front answers as
+// if batch 2 had no statement, not 500, and never reads the whole file.
+func TestOversizedStoredStatementCountsForNothing(t *testing.T) {
+	t.Parallel()
+	r := newStatementRig(t, true)
+	id2, body2 := r.body(false, 2)
+	huge := make([]byte, outbox.MaxStoredStatement+1)
+	if err := os.WriteFile(r.in.Root.StatementPath(r.in.RecipientID(), id2, false), huge, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id3, body3 := r.body(false, 3)
+	expectError(t, r.post(false, id3, body3), api.OutOfOrder)
+	if w := r.post(false, id2, body2); w.Code != 200 || w.Body.String() != `{"result":"stored"}` {
+		t.Fatalf("the real ack: %d %q", w.Code, w.Body.String())
+	}
+	if w := r.post(false, id3, body3); w.Code != 200 {
+		t.Fatalf("batch 3: %d %q", w.Code, w.Body.String())
+	}
+}
+
 // Batch 3 before batch 2 answers 409 and stores nothing; without room, 507 and nothing stored. Not
 // parallel: it sets the durable hooks.
 func TestStatementOrderAndRoom(t *testing.T) {

@@ -2,6 +2,7 @@ package front
 
 import (
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -140,6 +141,9 @@ func (s *Statements) stored(phone *Phone) ([]*outbox.Statement, error) {
 			}
 			return nil, err
 		}
+		if len(b) > outbox.MaxStoredStatement {
+			continue // no statement Bridge stored: one a forger wrote, ignored like a bad signature
+		}
 		st, err := outbox.OpenStored(phone.signingKey, phone.ConnectorID, phone.RecipientID, exportID, reject, b)
 		if err != nil {
 			continue
@@ -149,14 +153,13 @@ func (s *Statements) stored(phone *Phone) ([]*outbox.Statement, error) {
 	return out, nil
 }
 
-// readCapped reads a file of at most limit bytes; a longer one is no stored statement.
+// readCapped reads a file up to limit+1 bytes: a longer one is never read whole, and the caller
+// takes one of more than limit bytes for no stored statement.
 func readCapped(path string, limit int) ([]byte, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // a name the outbox listing gave, parsed as an export id
+	f, err := os.Open(path) //nolint:gosec // a name the outbox listing gave, parsed as an export id
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > limit {
-		return nil, errors.New("front: a stored statement too large")
-	}
-	return b, nil
+	defer func() { _ = f.Close() }()
+	return io.ReadAll(io.LimitReader(f, int64(limit)+1))
 }

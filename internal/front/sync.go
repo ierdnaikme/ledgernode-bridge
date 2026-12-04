@@ -64,7 +64,7 @@ func (s *Syncs) Post() http.Handler {
 
 		s.admit.Lock()
 		defer s.admit.Unlock()
-		rec, err := s.Jobs.Find(phone.RecipientID, key, digest)
+		rec, err := s.Jobs.Find(phone.RecipientID, key, digest, s.now())
 		switch {
 		case errors.Is(err, jobs.ErrConflict):
 			WriteError(w, api.IdempotencyConflict)
@@ -144,7 +144,7 @@ func (s *Syncs) watch(job, recipient wire.UUID, expires time.Time) {
 		return
 	}
 	time.AfterFunc(expires.Sub(s.now())+overrun, func() {
-		if rec, ok := s.Jobs.Get(recipient, job); ok && !rec.State.Terminal() {
+		if rec, ok := s.Jobs.Get(recipient, job, s.now()); ok && !rec.State.Terminal() {
 			s.logf("sync: job %s outlived its limit; ending the vault process", job)
 			s.Kill()
 		}
@@ -165,7 +165,7 @@ func (s *Syncs) Status() http.Handler {
 			WriteError(w, api.JobNotFound)
 			return
 		}
-		rec, ok := s.Jobs.Get(PhoneOf(r).RecipientID, id)
+		rec, ok := s.Jobs.Get(PhoneOf(r).RecipientID, id, s.now())
 		if !ok {
 			WriteError(w, api.JobNotFound)
 			return

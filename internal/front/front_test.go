@@ -481,13 +481,13 @@ func TestLoopbackPortOnlyWhenAsked(t *testing.T) {
 func TestAdminConnectionAnsweredWhenNoVault(t *testing.T) {
 	t.Parallel()
 	f := startFront(t, Caddy, true)
-	for _, port := range []Port{AdminPort, AdminLoopbackPort} {
+	for port, host := range map[Port]string{AdminPort: "bridge-admin.example.com", AdminLoopbackPort: "127.0.0.1:8788"} {
 		conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", f.Addr(port).String())
 		if err != nil {
 			t.Fatal(err)
 		}
 		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-		_, _ = io.WriteString(conn, "GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n")
+		_, _ = io.WriteString(conn, "GET /ui/ HTTP/1.1\r\nHost: "+host+"\r\n\r\n")
 		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -547,7 +547,8 @@ func TestAdminConnectionHandedOverUnread(t *testing.T) {
 }
 
 // Before setup, front answers every admin connection itself with the one fixed page, on both admin
-// ports, and closes it; it hands nothing over. Once a vault exists, the next connection is handed over.
+// ports, and closes it; it hands nothing over. A name that is not the port's answers 403, as on every
+// port. Once a vault exists, the next connection is handed over.
 func TestFixedPageBeforeSetup(t *testing.T) {
 	t.Parallel()
 	s := settings(t, Cloudflare)
@@ -596,11 +597,11 @@ func TestFixedPageBeforeSetup(t *testing.T) {
 		return resp.StatusCode, string(body), closed
 	}
 	var first string
-	for _, port := range []Port{AdminPort, AdminLoopbackPort} {
+	for port, host := range map[Port]string{AdminPort: "bridge-admin.example.com", AdminLoopbackPort: "localhost:8788"} {
 		for _, req := range []string{
-			"GET /ui/ HTTP/1.1\r\nHost: bridge-admin.example.com\r\n\r\n",
-			"POST /ui/signin HTTP/1.1\r\nHost: elsewhere.example\r\nContent-Length: 3\r\n\r\nabc",
-			"GET /anything HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n",
+			"GET /ui/ HTTP/1.1\r\nHost: " + host + "\r\n\r\n",
+			"POST /ui/signin HTTP/1.1\r\nHost: " + host + "\r\nContent-Length: 3\r\n\r\nabc",
+			"GET /anything HTTP/1.1\r\nHost: " + host + "\r\nConnection: keep-alive\r\n\r\n",
 		} {
 			status, body, closed := get(port, req)
 			if first == "" {
@@ -608,6 +609,15 @@ func TestFixedPageBeforeSetup(t *testing.T) {
 			}
 			if status != http.StatusServiceUnavailable || body != first || !strings.Contains(body, "lnbridge setup") || !closed {
 				t.Fatalf("port %d before setup: %d %q, closed %v", port, status, body, closed)
+			}
+		}
+		for _, req := range []string{
+			"POST /ui/signin HTTP/1.1\r\nHost: elsewhere.example\r\nContent-Length: 3\r\n\r\nabc",
+			"GET /anything HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n",
+		} {
+			status, body, closed := get(port, req)
+			if status != http.StatusForbidden || body != string(api.ForbiddenHost.Body()) || !closed {
+				t.Fatalf("port %d before setup, another name: %d %q, closed %v", port, status, body, closed)
 			}
 		}
 	}

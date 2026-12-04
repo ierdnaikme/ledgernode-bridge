@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
 )
 
 // Server timeouts. There is no write timeout: a download's deadline moves with its progress, and a
@@ -175,7 +177,7 @@ func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
 		f.Traffic.Record(AdminPort)
 	}
 	if f.SetUp != nil && !f.SetUp() {
-		f.answerSelf(conn, http.HandlerFunc(setupPage))
+		f.answerSelf(conn, port, http.HandlerFunc(setupPage))
 		return
 	}
 	type filer interface {
@@ -203,20 +205,28 @@ func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
 	}
 	var refused *Refused
 	if errors.As(err, &refused) {
-		f.answerSelf(conn, tooManyPage(refused.RetryAfter))
+		f.answerSelf(conn, port, tooManyPage(refused.RetryAfter))
 		return
 	}
 	f.logf("admin port %d: %v", port, err)
-	f.answerSelf(conn, f.Unavailable)
+	f.answerSelf(conn, port, f.Unavailable)
 }
 
-// answerSelf answers one request on a connection front kept, and closes it.
-func (f *Front) answerSelf(conn net.Conn, h http.Handler) {
+// answerSelf answers one request on a connection front kept, and closes it. A Host that is not the
+// port's name answers 403 forbidden_host, as on every port (spec/api.md, section 1).
+func (f *Front) answerSelf(conn net.Conn, port Port, h http.Handler) {
 	if h == nil {
 		h = http.HandlerFunc(unavailablePage)
 	}
+	page := h
 	s := &http.Server{
-		Handler:           h,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !HostAllowed(f.Settings, port, r.Host, r.Method, r.URL.Path) {
+				WriteError(w, api.ForbiddenHost)
+				return
+			}
+			page.ServeHTTP(w, r)
+		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		MaxHeaderBytes:    maxHeaderBytes,

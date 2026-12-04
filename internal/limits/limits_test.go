@@ -77,6 +77,16 @@ func TestCounterWindowAndRetryAfter(t *testing.T) {
 	if b, _ := m.Blocked("x"); b {
 		t.Fatal("blocked after the window")
 	}
+	// A clock that goes back before the window's start ends the window, for Blocked as for Allow.
+	m.Add("y")
+	m.Add("y")
+	if b, _ := m.Blocked("y"); !b {
+		t.Fatal("control: not blocked at the limit")
+	}
+	c.add(-time.Hour)
+	if b, wait := m.Blocked("y"); b {
+		t.Fatalf("blocked after the clock went back an hour, for %v", wait)
+	}
 }
 
 // A full table drops its oldest entry, never refuses a new key.
