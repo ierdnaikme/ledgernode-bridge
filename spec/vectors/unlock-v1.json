@@ -191,8 +191,18 @@
       },
       {
         "error": "recovery.malformed",
-        "name": "padding bit set",
+        "name": "lowest padding bit set",
         "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxhpze0"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "second padding bit set",
+        "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxjpze0"
+      },
+      {
+        "error": "recovery.malformed",
+        "name": "highest padding bit set",
+        "text": "lnbrc1kjesx7x0m6ha7955mtkthadanepavbnfp2rv5cxmppvbfe5sqaxrpze0"
       },
       {
         "error": "recovery.zero_key",

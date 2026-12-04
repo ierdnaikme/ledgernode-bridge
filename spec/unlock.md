@@ -107,14 +107,14 @@ lnbrc1-kjes-x7x0-m6ha-7955-mtkt-hada-nepa-vbnf-p2rv-5cxm-ppvb-fe5s-qaxg-pze0
 ```
 
 - The alphabet is Crockford's base32 in lower case: `0123456789abcdefghjkmnpqrstvwxyz`.
-- The first 52 symbols are the 32-byte key, most significant bit first. They hold 260 bits; the last bit is
-  zero.
+- The first 52 symbols are the 32-byte key, most significant bit first. They hold 260 bits; the last four bits
+  are zero.
 - The last 4 symbols are the first 20 bits of `SHA-256(ASCII("LNBRIDGE-RECOVERY-CHECK-v1") || key)`.
 
 A reader ignores case, spaces, tabs and hyphens, then requires the prefix `lnbrc1` and exactly 56 symbols after
-it, in which it reads `o` as `0` and `i` and `l` as `1`. Then: a symbol outside the alphabet, or the last bit
-set, is `recovery.malformed`; a wrong checksum is `recovery.checksum` (compared in constant time); an all-zero
-key is `recovery.zero_key`. The checksum catches typing mistakes and adds no strength.
+it, in which it reads `o` as `0` and `i` and `l` as `1`. Then: a symbol outside the alphabet, or any of the four
+zero bits set, is `recovery.malformed`; a wrong checksum is `recovery.checksum` (compared in constant time); an
+all-zero key is `recovery.zero_key`. The checksum catches typing mistakes and adds no strength.
 
 ## 6. Unlock challenge
 

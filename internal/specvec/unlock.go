@@ -232,7 +232,7 @@ func RecoveryCheck(key []byte) string {
 }
 
 // RecoveryText is "lnbrc1-" then 56 symbols in groups of four: 52 for the key (the last one carries
-// four key bits and a zero bit), then four of checksum.
+// one key bit and four zero bits), then four of checksum.
 func RecoveryText(key []byte) string {
 	return RecoveryPrefix + "-" + group(base32Symbols(key, 52)+RecoveryCheck(key), 4)
 }
@@ -255,7 +255,7 @@ func ParseRecovery(text string) ([]byte, error) {
 		}
 		vals[i] = byte(j) //nolint:gosec // j is 0 to 31
 	}
-	if vals[51]&1 != 0 { // the 260th bit of 52 symbols is padding
+	if vals[51]&0x0f != 0 { // 52 symbols hold 260 bits: the last four are padding
 		return nil, ErrRecoveryMalformed
 	}
 	key := make([]byte, 32)

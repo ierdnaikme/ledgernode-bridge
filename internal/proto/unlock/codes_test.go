@@ -76,7 +76,7 @@ func TestRecoveryCode(t *testing.T) {
 		}
 	}
 	rej := vectors.L(t, rc, "rejections")
-	if len(rej) != 6 {
+	if len(rej) != 8 {
 		t.Fatalf("%d rejections", len(rej))
 	}
 	for _, r := range rej {

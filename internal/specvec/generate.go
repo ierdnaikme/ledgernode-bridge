@@ -461,13 +461,17 @@ func unlockVectors() Obj {
 	}
 	recRejects := []Obj{}
 	lastData := strings.IndexByte(Alphabet, compact[len(RecoveryPrefix)+51])
-	oddPad := compact[:len(RecoveryPrefix)+51] + string(Alphabet[lastData|1]) + compact[len(RecoveryPrefix)+52:]
+	pad := func(bit int) string {
+		return compact[:len(RecoveryPrefix)+51] + string(Alphabet[lastData|bit]) + compact[len(RecoveryPrefix)+52:]
+	}
 	for _, c := range []struct{ name, text string }{
 		{"one symbol changed", compact[:10] + string(Alphabet[(strings.IndexByte(Alphabet, compact[10])+1)%32]) + compact[11:]},
 		{"one symbol missing", compact[:len(compact)-1]},
 		{"another prefix", "lnrk1" + compact[len(RecoveryPrefix):]},
 		{"a symbol outside the alphabet", compact[:12] + "u" + compact[13:]},
-		{"padding bit set", oddPad},
+		{"lowest padding bit set", pad(1)},
+		{"second padding bit set", pad(2)},
+		{"highest padding bit set", pad(8)},
 		{"all-zero key", RecoveryText(make([]byte, 32))},
 	} {
 		_, err := ParseRecovery(c.text)

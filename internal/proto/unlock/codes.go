@@ -79,7 +79,8 @@ func ParseRecovery(text string) ([]byte, error) {
 		}
 		vals[i] = byte(j) //nolint:gosec // 0 to 31
 	}
-	if vals[51]&1 != 0 {
+	// 52 symbols hold 260 bits for a 256-bit key: the last symbol's four low bits are padding.
+	if vals[51]&0x0f != 0 {
 		return nil, ErrRecoveryMalformed
 	}
 	key := make([]byte, 0, 32)
