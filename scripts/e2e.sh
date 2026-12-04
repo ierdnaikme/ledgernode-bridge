@@ -56,21 +56,33 @@ stack() {
   "${argv[@]}" "$@"
 }
 
-# phone <project> <fakephone arguments...>: the fake phone, through Caddy with --profile caddy.
+# phone <project> <fakephone arguments...>: the fake phone, through Caddy with --profile caddy. Its
+# last answer is kept, for the failure report.
 phone() {
   local proj="$1"
   shift
   if [[ "${profile}" == caddy ]]; then
     stack "${proj}" run --rm -v "${tmp_dir}/ca-${proj}:/ca:ro" -e SSL_CERT_FILE=/ca/root.crt fakephone \
-      --bridge https://bridge.example.com "$@"
+      --bridge https://bridge.example.com "$@" | tee "${tmp_dir}/last-phone"
   else
-    stack "${proj}" run --rm fakephone "$@"
+    stack "${proj}" run --rm fakephone "$@" | tee "${tmp_dir}/last-phone"
   fi
 }
 
 # start_stack runs in a command substitution, so it records its project in a file the cleanup reads.
 cleanup() {
-  local p
+  local status=$? p
+  # A failed assertion shows only one field: show the fake phone's last answer and the end of each
+  # stack's logs, which hold no secret (scripts/audit-logs.sh), so a CI run says why.
+  if ((status != 0)); then
+    echo "--- the fake phone's last answer:" >&2
+    cat "${tmp_dir}/last-phone" >&2 2>/dev/null || true
+    while read -r p; do
+      [[ -n "${p}" ]] || continue
+      echo "--- ${p}: the last log lines" >&2
+      stack "${p}" logs --no-color --tail 60 >&2 2>/dev/null || true
+    done < <(cat "${tmp_dir}/projects" 2>/dev/null)
+  fi
   while read -r p; do
     [[ -n "${p}" ]] && stack "${p}" down -v --remove-orphans >/dev/null 2>&1 || true
   done < <(cat "${tmp_dir}/projects" 2>/dev/null)
