@@ -117,6 +117,22 @@ func TestConnectingThroughGoCardless(t *testing.T) {
 	}
 }
 
+// A person who leaves the bank's login comes back to a requisition GoCardless never linked: the page
+// says the login was not finished, as for Enable Banking, rather than pointing at the log.
+func TestAnAbortedGoCardlessLoginSaysSo(t *testing.T) {
+	srv, a, fake, _ := gcServer(t)
+	state := startGC(t, a, fake, nil)
+	callback(t, srv, link.Callback{Provider: link.CallbackGoCardless, State: state})
+	srv.completions.Wait()
+	if fake.Count("GET /api/v2/requisitions/") != 1 {
+		t.Fatal("control: the requisition was not read")
+	}
+	body := a.get("/ui/banks").Body.String()
+	if gcConnections(t, srv) != 0 || !strings.Contains(body, "without finishing the login") || strings.Contains(body, "Its log says why") {
+		t.Fatalf("banks page: %q", body)
+	}
+}
+
 func TestASlowGoCardlessCompletionMakesOneConnection(t *testing.T) {
 	srv, a, fake, _ := gcServer(t)
 	state := startGC(t, a, fake, nil)

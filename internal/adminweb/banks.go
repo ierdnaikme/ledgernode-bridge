@@ -346,13 +346,15 @@ func findConnection(ctx context.Context, set *providers.Set, id string) (*bankin
 // confirmed. When it didn't, the connection stays; "anyway" removes it from Bridge regardless.
 func (s *Server) banksDisconnectPost(w http.ResponseWriter, r *http.Request) {
 	id, anyway := r.PostFormValue("connection_id"), r.PostFormValue("anyway") == "yes"
-	var name, provider string
+	// key is the provider as callbacks name it, provider its name on the page.
+	var name, key, provider string
 	err := s.withProviders(r.Context(), SessionFrom(r.Context()), func(ctx context.Context, _ *vault.Session, set *providers.Set) error {
 		conn, err := findConnection(ctx, set, id)
 		if err != nil {
 			return err
 		}
-		name, provider = conn.BankName, providerName(providerOf(conn.Provider))
+		key = providerOf(conn.Provider)
+		name, provider = conn.BankName, providerName(key)
 		if anyway {
 			_, err = set.Lifecycle.Disconnect(ctx, id)
 		} else {
@@ -366,7 +368,7 @@ func (s *Server) banksDisconnectPost(w http.ResponseWriter, r *http.Request) {
 		p.Error = provider + " didn't confirm that " + name + "'s consent is revoked, so the connection stays. Try again later. If the bank can't revoke it, revoke the consent at the bank, then remove the connection from Bridge anyway."
 		renderPage(w, http.StatusOK, "page-banks-disconnect", p)
 	case err != nil:
-		s.banksPage(w, r, http.StatusOK, "", s.bankTrouble(r, providerOf(provider), err))
+		s.banksPage(w, r, http.StatusOK, "", s.bankTrouble(r, key, err))
 	case anyway:
 		s.banksPage(w, r, http.StatusOK, "Removed "+name+" from Bridge. Its consent may still be live: revoke it at the bank.", "")
 	default:

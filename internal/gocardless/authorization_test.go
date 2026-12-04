@@ -502,6 +502,40 @@ func TestStartAuthorizationAcceptsTheSandboxBankAndRenewsIt(t *testing.T) {
 	}
 }
 
+// A sandbox connection made while the setting was on fetches nothing once it is off, and reaches no
+// provider; with the setting on, it fetches.
+func TestASandboxConnectionFetchesOnlyWithTheSetting(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t, "https://connector.example.com")
+	identifier, key := [16]byte{5}, [16]byte{6}
+	if _, err := f.database.ExecContext(ctx, `INSERT INTO bank_connections(
+		id, provider, eb_session_id, aspsp_name, aspsp_country, institution_id, created_at, updated_at)
+		VALUES (?, 'gocardless', 'session', 'Sandbox Finance', ?, ?, 1, 1)`,
+		identifier[:], SandboxCountry, SandboxInstitutionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.database.ExecContext(ctx, `INSERT INTO bank_accounts(
+		source_account_key, connection_id, eb_account_uid, name, currency, iban_masked, created_at, updated_at)
+		VALUES (?, ?, 'sandbox-account', 'Sandbox', 'EUR', '', 1, 1)`, key[:], identifier[:]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.Transactions(ctx, "sandbox-account", "2026-01-01", "2026-01-31"); !errors.Is(err, banking.ErrNotConfigured) {
+		t.Fatalf("transactions: %v", err)
+	}
+	if _, err := f.service.Balances(ctx, "sandbox-account", "EUR"); !errors.Is(err, banking.ErrNotConfigured) {
+		t.Fatalf("balances: %v", err)
+	}
+	if seen := f.mock.seen(); len(seen) != 0 {
+		t.Fatalf("a refused fetch reached the provider: %v", seen)
+	}
+	// Control: with the setting, the same account is fetched.
+	f.service.allowSandbox = true
+	_, _ = f.service.Transactions(ctx, "sandbox-account", "2026-01-01", "2026-01-31")
+	if len(f.mock.seen()) == 0 {
+		t.Fatal("with the setting on, the fetch did not reach the provider")
+	}
+}
+
 func TestStartAuthorizationHoldsTheSharedLifecycleLock(t *testing.T) {
 	f := newAuthFixture(t, "https://connector.example.com")
 	f.service.lifecycle.Lock()

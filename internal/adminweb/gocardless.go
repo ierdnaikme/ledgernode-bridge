@@ -60,7 +60,7 @@ func (s *Server) gcPage(w http.ResponseWriter, r *http.Request, notice, problem 
 		if err != nil {
 			return err
 		}
-		d.Configured, d.SecretID = st.Configured, st.SecretID
+		d.Configured, d.SecretID = st.Configured, maskSecretID(st.SecretID)
 		if st.Configured {
 			d.InstalledAt = stamp(st.InstalledAt)
 			if at, ok, found := readGCCheck(ctx, v); found {
@@ -120,4 +120,15 @@ func (s *Server) gcDestroyPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.gcPage(w, r, "The GoCardless secrets are deleted from the vault.", "")
+}
+
+// maskSecretID shows the end of the secret ID, enough to tell which one is stored. The ID is half of
+// the credential that reads bank data at GoCardless (spec/threat-boundary.md, section 2), so the page
+// never shows it whole.
+func maskSecretID(id string) string {
+	const shown = 4
+	if len(id) <= 2*shown {
+		return "…"
+	}
+	return "…" + id[len(id)-shown:]
 }

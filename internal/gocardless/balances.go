@@ -66,6 +66,9 @@ func (c *Client) Balances(ctx context.Context, accountID, accountCurrency string
 
 // Balances fetches one account's booked balance; it satisfies fetch.GoCardlessSource.
 func (s *Service) Balances(ctx context.Context, accountID, accountCurrency string) (*banking.Balance, error) {
+	if err := s.refuseSandboxAccount(ctx, accountID); err != nil {
+		return nil, err
+	}
 	return s.client.Balances(ctx, accountID, accountCurrency)
 }
 

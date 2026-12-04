@@ -96,6 +96,24 @@ func TestCallbackFinishesTheConnectionInTheBackground(t *testing.T) {
 	}
 }
 
+// Two banks started from one session: the first one's return leaves the idle clock stopped while
+// the second's link is still out, since the owner may still be at that bank.
+func TestACallbackKeepsTheIdleClockStoppedForAnotherLink(t *testing.T) {
+	srv, a, fake, clk := exampleBankServer(t)
+	first := startBank(t, a, fake)
+	startBank(t, a, fake)
+	code, _ := fake.Approve(first)
+	callback(t, srv, link.Callback{Provider: link.CallbackEnableBanking, State: first, Code: code})
+	srv.completions.Wait()
+	if connections(t, srv) != 1 {
+		t.Fatal("control: the first bank did not connect")
+	}
+	clk.Advance(16 * time.Minute)
+	if rec := a.get("/ui/banks"); rec.Code != 200 {
+		t.Fatalf("the session closed while another bank link was out: %d", rec.Code)
+	}
+}
+
 func TestARepeatedCallbackDuringASlowFinishMakesOneConnection(t *testing.T) {
 	srv, a, fake, _ := exampleBankServer(t)
 	state := startBank(t, a, fake)

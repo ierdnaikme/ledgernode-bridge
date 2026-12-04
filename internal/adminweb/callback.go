@@ -65,9 +65,15 @@ type finished struct {
 }
 
 // complete finishes an authorization and leaves the session a line saying how it went. The idle
-// clock runs again: the owner is back from the bank.
+// clock runs again: the owner is back from the bank, unless another link the session started is
+// still out, whose bank the owner may be at.
 func (s *Server) complete(sess *Session, cb link.Callback) {
-	defer sess.Work.ResumeIdle()
+	defer func() {
+		sess.Work.ResumeIdle()
+		if until, ok := s.links.heldUntil(sess, s.now()); ok {
+			sess.Work.PauseIdle(until)
+		}
+	}()
 	var result finished
 	err := s.withProvidersWaiting(sess.Work.Context(), callbackVaultWait, sess, func(ctx context.Context, _ *vault.Session, set *providers.Set) error {
 		if cb.Provider == link.CallbackGoCardless {
@@ -92,7 +98,8 @@ func (s *Server) completionNote(provider string, r finished, err error) string {
 			what = "Renewed"
 		}
 		return fmt.Sprintf("%s %s: %s shared.", what, r.BankName, plural(r.Accounts, "account"))
-	case errors.Is(err, eb.ErrInvalidAuthorization), errors.Is(err, gocardless.ErrInvalidAuthorization):
+	case errors.Is(err, eb.ErrInvalidAuthorization), errors.Is(err, gocardless.ErrInvalidAuthorization),
+		errors.Is(err, gocardless.ErrNotLinked):
 		return "A bank sent you back without finishing the login, so nothing was connected. Connect it again, and confirm in this browser rather than in the bank's app."
 	case errors.Is(err, banking.ErrNoAccounts):
 		return "The bank shared no account, so nothing was connected. Connect it again and choose the accounts to share."

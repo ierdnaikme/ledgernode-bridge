@@ -51,7 +51,7 @@ func TestGoCardlessPageTakesNoSecrets(t *testing.T) {
 	}
 	installGoCardless(t, root, fake)
 	body = a.get("/ui/gc").Body.String()
-	if !strings.Contains(body, "Secrets stored") || !strings.Contains(body, gcID) || strings.Contains(body, gcKey) {
+	if !strings.Contains(body, "Secrets stored") || !strings.Contains(body, "…"+gcID[len(gcID)-4:]) || strings.Contains(body, gcID[:12]) || strings.Contains(body, gcKey) {
 		t.Fatalf("secrets stored: %q", body)
 	}
 	for _, page := range []string{body, a.get("/ui/gc/destroy").Body.String()} {

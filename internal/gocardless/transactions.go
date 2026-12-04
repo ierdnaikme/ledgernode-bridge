@@ -2,6 +2,7 @@ package gocardless
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -42,5 +43,29 @@ func (c *Client) Transactions(ctx context.Context, accountID, dateFrom, dateTo s
 
 // Transactions fetches one account's entries; it satisfies fetch.GoCardlessSource.
 func (s *Service) Transactions(ctx context.Context, accountID, dateFrom, dateTo string) (Transactions, error) {
+	if err := s.refuseSandboxAccount(ctx, accountID); err != nil {
+		return Transactions{}, err
+	}
 	return s.client.Transactions(ctx, accountID, dateFrom, dateTo)
+}
+
+// refuseSandboxAccount stops a fetch from a sandbox connection made while LNB_GOCARDLESS_SANDBOX was
+// on, once it is off: the setting governs fetching too, not only connecting. It reports
+// banking.ErrNotConfigured, the attempt's class until the setting returns or the bank is removed.
+func (s *Service) refuseSandboxAccount(ctx context.Context, accountID string) error {
+	if s.allowSandbox || s.database == nil { // nil: a client-only service, which holds no connection
+		return nil
+	}
+	var n int
+	err := s.database.QueryRowContext(ctx, `
+		SELECT count(*) FROM bank_accounts a JOIN bank_connections c ON c.id = a.connection_id
+		WHERE a.eb_account_uid = ? AND c.provider = 'gocardless' AND c.institution_id = ?`,
+		accountID, SandboxInstitutionID).Scan(&n)
+	if err != nil {
+		return fmt.Errorf("read the account's bank: %w", err)
+	}
+	if n > 0 {
+		return banking.ErrNotConfigured
+	}
+	return nil
 }

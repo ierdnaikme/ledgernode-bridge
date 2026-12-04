@@ -49,6 +49,19 @@ func (b *bankLinks) take(provider string, digest [32]byte, now time.Time) (*Sess
 	return l.sess, true
 }
 
+// heldUntil returns when the latest link the session still holds expires, if it holds any.
+func (b *bankLinks) heldUntil(sess *Session, now time.Time) (time.Time, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var until time.Time
+	for _, l := range b.m {
+		if l.sess == sess && now.Before(l.expires) && l.expires.After(until) {
+			until = l.expires
+		}
+	}
+	return until, !until.IsZero()
+}
+
 // ended reports whether the session's work has ended.
 func ended(sess *Session) bool {
 	select {
