@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -163,7 +164,10 @@ func TestCtrlCDuringSecretRestoresEcho(t *testing.T) {
 	if !strings.Contains(out, "status 130") {
 		t.Fatalf("terminal %q", out)
 	}
-	if !strings.Contains(out, " echo ") || strings.Contains(out, "-echo ") {
+	// stty -a separates its settings with spaces, or puts one per line when the terminal reports no
+	// width (GitHub's runners), so it is read as words.
+	words := strings.FieldsFunc(out, func(r rune) bool { return r == ' ' || r == '\r' || r == '\n' || r == ';' })
+	if !slices.Contains(words, "echo") || slices.Contains(words, "-echo") {
 		t.Fatalf("echo not restored: %q", out)
 	}
 	log.waitFor(t, "the vault process ended", 1)
