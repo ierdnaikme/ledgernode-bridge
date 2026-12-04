@@ -238,11 +238,14 @@ func soakPhoneSync(cfg config) error {
 	}
 	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
-		status, _, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
+		status, header, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
 			"Authorization": "Bearer " + st.Token,
 		})
 		if err != nil {
 			return err
+		}
+		if backOff(status, header) {
+			continue
 		}
 		if status != http.StatusOK {
 			return fmt.Errorf("poll status %d", status)
@@ -260,7 +263,7 @@ func soakPhoneSync(cfg config) error {
 		if job.State == "failed" {
 			return fmt.Errorf("sync failed: %s", job.Class)
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(pollInterval)
 	}
 	return errors.New("sync timed out")
 }

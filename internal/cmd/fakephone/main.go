@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -136,6 +137,25 @@ func (st *phoneState) sign(op, idempotencyKey string, body []byte) (string, erro
 	r.FillBytes(sig[:32])
 	s.FillBytes(sig[32:])
 	return specvec.B64(sig), nil
+}
+
+// pollInterval spaces a sync job's status polls: one a second, as a phone would (the app polls every
+// two seconds), well inside the 120 requests a minute a token is allowed (spec/api.md, section 6). A
+// faster poll used the whole allowance during a long build on a slow host, and the requests after it
+// were refused.
+const pollInterval = time.Second
+
+// backOff waits out a 429's Retry-After and reports whether it did, so a poll asks again.
+func backOff(status int, header http.Header) bool {
+	if status != http.StatusTooManyRequests {
+		return false
+	}
+	seconds, err := strconv.Atoi(header.Get("Retry-After"))
+	if err != nil || seconds < 1 {
+		seconds = 1
+	}
+	time.Sleep(time.Duration(seconds) * time.Second)
+	return true
 }
 
 func doReq(cfg config, method, path string, body []byte, headers map[string]string) (int, http.Header, []byte, error) {
@@ -327,11 +347,14 @@ func cmdSync(cfg config, args []string) error {
 
 	deadline := time.Now().Add(3 * time.Minute)
 	for time.Now().Before(deadline) {
-		status, _, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
+		status, header, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
 			"Authorization": "Bearer " + st.Token,
 		})
 		if err != nil {
 			return err
+		}
+		if backOff(status, header) {
+			continue
 		}
 		if status != http.StatusOK {
 			return writeJSON(map[string]any{"http_status": status, "error": string(pollBody)})
@@ -345,7 +368,7 @@ func cmdSync(cfg config, args []string) error {
 			job["http_status"] = status
 			return writeJSON(job)
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(pollInterval)
 	}
 	return errors.New("timed out waiting for sync job")
 }
@@ -706,11 +729,14 @@ func cmdJob(cfg config, args []string) error {
 	}
 	deadline := time.Now().Add(time.Minute)
 	for {
-		status, _, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
+		status, header, pollBody, err := doReq(cfg, http.MethodGet, "/v1/sync/"+jobID, nil, map[string]string{
 			"Authorization": "Bearer " + st.Token,
 		})
 		if err != nil {
 			return err
+		}
+		if backOff(status, header) {
+			continue
 		}
 		if status != http.StatusOK {
 			return writeJSON(map[string]any{"http_status": status, "error": string(pollBody)})
@@ -724,7 +750,7 @@ func cmdJob(cfg config, args []string) error {
 			job["http_status"] = status
 			return writeJSON(job)
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(pollInterval)
 	}
 }
 
