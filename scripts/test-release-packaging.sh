@@ -133,5 +133,17 @@ if ! diff -u "${work}/go-modules/MODULES.txt" "${work}/doc/go-modules/MODULES.tx
 fi
 echo "the notices, the native and Go licences, and $(wc -l <"${work}/doc/go-modules/MODULES.txt" | tr -d ' ') module licences"
 
+step "the binary's version"
+# The tag v0.0.0-dry-run must reach the binary as 0.0.0-dry-run: a change of version ends what a
+# rejected batch left, so a release that kept the development name would never end it.
+docker cp "${container}:/usr/local/bin/lnbridge" "${work}/lnbridge"
+chmod u+r "${work}/lnbridge"
+# The string exists only where the linker set it; the development name stays in the binary either way.
+if ! grep -aq '0\.0\.0-dry-run' "${work}/lnbridge"; then
+  echo "the binary doesn't report 0.0.0-dry-run, the version it was built with" >&2
+  exit 1
+fi
+echo "0.0.0-dry-run"
+
 echo
 echo "test-release-packaging: ok (nothing was pushed or signed)"

@@ -32,6 +32,9 @@ FROM native AS build
 ARG BUILD_TAGS=libsqlite3
 ARG TARGETOS
 ARG TARGETARCH
+# A release passes its tag (v1.2.3) and the binary reports 1.2.3; any other build keeps the
+# development name in internal/version.
+ARG VERSION
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -41,8 +44,12 @@ COPY internal/ ./internal/
 
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -tags "${BUILD_TAGS}" -trimpath -o /out/lnbridge ./cmd/lnbridge \
+    ldflags="" \
+    && if [ "${VERSION}" != dev ]; then \
+         ldflags="-X github.com/ierdnaikme/ledgernode-bridge/internal/version.Bridge=${VERSION#v}"; \
+       fi \
+    && CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -tags "${BUILD_TAGS}" -trimpath -ldflags "${ldflags}" -o /out/lnbridge ./cmd/lnbridge \
     && chmod 0111 /out/lnbridge \
     && mkdir -p /out/data /out/identity \
     && chmod 0700 /out/data /out/identity
