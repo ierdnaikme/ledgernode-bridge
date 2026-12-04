@@ -247,6 +247,9 @@ func (a ExportAccount) validate() error {
 	if _, err := ParseUUID(a.SourceAccountKey); err != nil {
 		return fail(op, CodePayloadBinding, err)
 	}
+	if a.Name == "" {
+		return fail(op, CodePayloadBinding, errors.New("account name is empty"))
+	}
 	if err := validateText(a.Name, MaxDisplayTextLength); err != nil {
 		return fail(op, CodePayloadBinding, err)
 	}

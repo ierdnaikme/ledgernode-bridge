@@ -211,19 +211,22 @@ func TestExportSchemaRejectsUnknownDuplicateMissingAndNullFields(t *testing.T) {
 	}
 
 	cases := map[string]string{
-		"unknown top-level":   strings.Replace(valid, `"accounts":`, `"unknown":1,"accounts":`, 1),
-		"duplicate top-level": strings.Replace(valid, `"schema_version":1`, `"schema_version":1,"schema_version":1`, 1),
-		"missing top-level":   strings.Replace(valid, `"created_at":"2026-04-10T08:00:00Z",`, "", 1),
-		"invalid timestamp":   strings.Replace(valid, "2026-04-10T08:00:00Z", "2026-04-10T99:00:00Z", 1),
-		"unknown account":     strings.Replace(valid, `"name":"Everyday"`, `"name":"Everyday","unknown":1`, 1),
-		"duplicate account":   strings.Replace(valid, `"name":"Everyday"`, `"name":"Everyday","name":"Other"`, 1),
-		"missing account":     strings.Replace(valid, `"name":"Everyday",`, "", 1),
-		"unknown transaction": strings.Replace(valid, `"source_content_digest":`, `"unknown":1,"source_content_digest":`, 1),
-		"duplicate nullable":  strings.Replace(valid, `"entry_reference":`, `"entry_reference":null,"entry_reference":`, 1),
-		"missing nullable":    strings.Replace(valid, `"entry_reference":"REF-1",`, "", 1),
-		"null accounts":       strings.Replace(valid, `"accounts":[{"source_account_key":"`+content.SourceAccountKey+`","name":"Everyday","currency":"EUR"}]`, `"accounts":null`, 1),
-		"null transactions":   strings.Replace(valid, `"transactions":[`+string(transaction)+`]`, `"transactions":null`, 1),
-		"null remittance":     strings.Replace(valid, `"remittance_information":["CARD PURCHASE"]`, `"remittance_information":null`, 1),
+		"unknown top-level":    strings.Replace(valid, `"accounts":`, `"unknown":1,"accounts":`, 1),
+		"duplicate top-level":  strings.Replace(valid, `"schema_version":1`, `"schema_version":1,"schema_version":1`, 1),
+		"missing top-level":    strings.Replace(valid, `"created_at":"2026-04-10T08:00:00Z",`, "", 1),
+		"invalid timestamp":    strings.Replace(valid, "2026-04-10T08:00:00Z", "2026-04-10T99:00:00Z", 1),
+		"unknown account":      strings.Replace(valid, `"name":"Everyday"`, `"name":"Everyday","unknown":1`, 1),
+		"duplicate account":    strings.Replace(valid, `"name":"Everyday"`, `"name":"Everyday","name":"Other"`, 1),
+		"missing account":      strings.Replace(valid, `"name":"Everyday",`, "", 1),
+		"unknown transaction":  strings.Replace(valid, `"source_content_digest":`, `"unknown":1,"source_content_digest":`, 1),
+		"duplicate nullable":   strings.Replace(valid, `"entry_reference":`, `"entry_reference":null,"entry_reference":`, 1),
+		"missing nullable":     strings.Replace(valid, `"entry_reference":"REF-1",`, "", 1),
+		"null accounts":        strings.Replace(valid, `"accounts":[{"source_account_key":"`+content.SourceAccountKey+`","name":"Everyday","currency":"EUR"}]`, `"accounts":null`, 1),
+		"null transactions":    strings.Replace(valid, `"transactions":[`+string(transaction)+`]`, `"transactions":null`, 1),
+		"null remittance":      strings.Replace(valid, `"remittance_information":["CARD PURCHASE"]`, `"remittance_information":null`, 1),
+		"null remittance line": strings.Replace(valid, `"remittance_information":["CARD PURCHASE"]`, `"remittance_information":["CARD PURCHASE",null]`, 1),
+		"null account":         strings.Replace(valid, `"accounts":[{`, `"accounts":[null,{`, 1),
+		"empty account name":   strings.Replace(valid, `"name":"Everyday"`, `"name":""`, 1),
 	}
 	for name, malformed := range cases {
 		if _, err := ParseExportPayload([]byte(malformed)); err == nil {

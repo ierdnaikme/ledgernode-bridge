@@ -289,6 +289,16 @@ func decodeArray(raw json.RawMessage, destination any) error {
 	if len(trimmed) == 0 || trimmed[0] != '[' {
 		return errors.New("required array is absent or null")
 	}
+	// encoding/json reads a null element as the zero value, so a null string would pass as "".
+	var elements []json.RawMessage
+	if err := json.Unmarshal(trimmed, &elements); err != nil {
+		return err
+	}
+	for _, element := range elements {
+		if bytes.Equal(bytes.TrimSpace(element), []byte("null")) {
+			return errors.New("an array element is null")
+		}
+	}
 
 	return json.Unmarshal(trimmed, destination)
 }
