@@ -20,6 +20,7 @@ import (
 	"github.com/ierdnaikme/ledgernode-bridge/internal/jobs"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/limits"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/link"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vaultproc"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/version"
 )
@@ -48,10 +49,16 @@ func serveMain(stderr io.Writer) int {
 		logger.Printf("the vault process doesn't start: %v", err)
 		return 1
 	}
+	root := dataRoot()
+	// Delete any generation a kill behind a pointer flip left, before serving anything: a removed
+	// secret opens it (spec/storage.md, section 5). It needs no key. When it fails, front starts
+	// anyway; the generation left on disk makes status say a rotation is owed.
+	if err := vault.Start(root); err != nil {
+		logger.Printf("can't delete a superseded vault generation: %v", err)
+	}
 	lim := limits.New(nil)
 	sv := vaultproc.NewSupervisor(vaultproc.ProgramStarter(exe, nil), logger)
 	sv.OnRequest = lim.OnVaultRequest
-	root := dataRoot()
 	store, err := jobs.Open(root.JobsDir(), time.Now())
 	if err != nil {
 		logger.Printf("%v", err)

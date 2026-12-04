@@ -48,7 +48,15 @@ func (s *syncBuffer) waitFor(t *testing.T, text string, count int) {
 // environment for clients and front's log.
 func startServe(t *testing.T, extra ...string) ([]string, *syncBuffer) {
 	t.Helper()
-	exe, env := self(t)
+	env := serveEnv(t, extra...)
+	log, _ := runServe(t, env)
+	return env, log
+}
+
+// serveEnv is the environment of a `serve` whose control socket and data are in a new directory.
+func serveEnv(t *testing.T, extra ...string) []string {
+	t.Helper()
+	_, env := self(t)
 	dir, err := os.MkdirTemp("/tmp", "lnb-")
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +65,14 @@ func startServe(t *testing.T, extra ...string) ([]string, *syncBuffer) {
 	env = append(env, "LNB_TEST_CONTROL_DIR="+dir+"/c", "LNB_TEST_LISTEN=any",
 		"LNB_TEST_DATA="+dir+"/data", "LNB_TEST_IDENTITY="+dir+"/identity")
 	env = append(env, serveSettings()...)
-	env = append(env, extra...)
+	return append(env, extra...)
+}
+
+// runServe starts `lnbridge serve` with env, waits until it is ready, and returns its log and a
+// function that stops it and waits for it to end.
+func runServe(t *testing.T, env []string) (*syncBuffer, func()) {
+	t.Helper()
+	exe, _ := self(t)
 	cmd := exec.Command(exe, "serve") //nolint:gosec,noctx // the test binary itself, stopped below
 	cmd.Env = env
 	log := &syncBuffer{}
@@ -65,12 +80,16 @@ func startServe(t *testing.T, extra ...string) ([]string, *syncBuffer) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-		_ = cmd.Wait()
-	})
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			_ = cmd.Process.Signal(syscall.SIGTERM)
+			_ = cmd.Wait()
+		})
+	}
+	t.Cleanup(stop)
 	log.waitFor(t, "front: ready", 1)
-	return env, log
+	return log, stop
 }
 
 func client(t *testing.T, env []string, args ...string) *ptytest.Terminal {

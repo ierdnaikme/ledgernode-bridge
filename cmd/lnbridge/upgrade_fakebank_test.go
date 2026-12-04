@@ -100,3 +100,38 @@ func TestServeAcceptCopyAndReset(t *testing.T) {
 		t.Fatalf("status after reset: code=%d out=%q", code, out)
 	}
 }
+
+// A kill behind a rotation's flip leaves the old generation on disk. The next `serve` deletes it
+// before it serves anything (spec/storage.md, section 5), without opening the vault.
+func TestServeStartDeletesSupersededGeneration(t *testing.T) {
+	t.Parallel()
+	env := serveEnv(t, lightArgon2Env)
+	root := vaultfs.Root{Data: envValue(env, "LNB_TEST_DATA"), Identity: envValue(env, "LNB_TEST_IDENTITY")}
+	log, stop := runServe(t, env)
+	setupThroughTerminal(t, env)
+	log.waitFor(t, "the vault process ended", 1)
+	stop()
+
+	p, err := root.ReadPointer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a kill behind a flip leaves: a whole generation the pointer no longer names.
+	stray := vaultfs.NewGeneration()
+	if err := os.CopyFS(root.GenerationDir(stray), os.DirFS(root.GenerationDir(p.Current))); err != nil {
+		t.Fatal(err)
+	}
+	// Control: the stray generation is there, and a rotation is owed on disk.
+	if owed, err := vault.RotationOwedOnDisk(root); err != nil || !owed {
+		t.Fatalf("control: owed %v, %v", owed, err)
+	}
+
+	runServe(t, env)
+	gens, err := root.Generations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gens) != 1 || gens[0] != p.Current {
+		t.Fatalf("generations after serve started: %v, want only %s", gens, p.Current)
+	}
+}
