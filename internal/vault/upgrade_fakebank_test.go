@@ -259,3 +259,48 @@ func TestUpgradePointerErrorKeepsTheGenerationThePointerNames(t *testing.T) {
 		})
 	}
 }
+
+// A rollback whose pointer write fails leaves the current generation as a crash left it: open marks
+// in both places and no checksum file. The next open must still take it for a crash, not a torn copy.
+func TestRollbackPointerFailureKeepsOpenMarks(t *testing.T) {
+	LightArgon2ForTests()
+	const pass = "correct-horse-battery-staple-99"
+	root := vaultfs.Root{Data: t.TempDir(), Identity: t.TempDir()}
+	ctx := t.Context()
+	t.Setenv("LNB_TEST_EXTRA_MIGRATION", "")
+	if _, err := Setup(ctx, root, []byte(pass), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LNB_TEST_EXTRA_MIGRATION", "1")
+	s, err := Open(ctx, root, Passphrase([]byte(pass)), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	newGen, connID := s.Generation(), s.ConnectorID()
+	s.abandon() // a kill while open: the marks stay and the checksum file is gone
+	if _, err := os.Stat(root.ChecksumsPath(newGen)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("control: the open generation has a checksum file: %v", err)
+	}
+	if crashed, err := crashedHere(root, connID); err != nil || !crashed {
+		t.Fatalf("control: crashed %v, %v", crashed, err)
+	}
+
+	ioErr := errors.New("injected I/O error")
+	restore := durable.SetHooks(durable.Hooks{Point: func(name string) error {
+		if name == "pointer.created" {
+			return ioErr
+		}
+		return nil
+	}})
+	_, err = Rollback(ctx, root)
+	restore()
+	if !errors.Is(err, ioErr) {
+		t.Fatalf("Rollback: %v, want the injected error", err)
+	}
+	if p, _ := root.ReadPointer(); p.Current != newGen {
+		t.Fatalf("the pointer moved: %+v", p)
+	}
+	if gen, err := TornGeneration(root); err != nil || gen != "" {
+		t.Fatalf("after the failed rollback the current generation reads as torn: %q, %v", gen, err)
+	}
+}

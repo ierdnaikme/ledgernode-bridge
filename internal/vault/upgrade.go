@@ -147,10 +147,13 @@ func Rollback(ctx context.Context, root vaultfs.Root) (vaultfs.Generation, error
 	if err := root.WriteChecksums(p.Keep); err != nil {
 		return "", err
 	}
-	_ = removeMarks(root, g.ConnectorID)
 	if err := root.WritePointer(vaultfs.Pointer{Current: p.Keep}); err != nil {
 		return "", err
 	}
+	// The marks go only once the pointer names the certified generation: removed first, a failed
+	// pointer write would leave the current generation with neither checksums nor marks, which the
+	// next open refuses as a torn copy.
+	_ = removeMarks(root, g.ConnectorID)
 	_ = durable.RemoveAll("generation", root.GenerationDir(p.Current))
 	return p.Keep, nil
 }

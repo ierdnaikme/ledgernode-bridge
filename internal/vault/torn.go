@@ -131,6 +131,15 @@ func TornGeneration(root vaultfs.Root) (vaultfs.Generation, error) {
 // a copy the owner chooses to trust: it opens the database with the credential, runs SQLite's integrity
 // check, and writes a new checksum file only if that passes. A torn database may lose its last changes.
 func AcceptCopy(ctx context.Context, root vaultfs.Root, cred Credential) (vaultfs.Generation, error) {
+	if !root.HasVault() {
+		return "", vaultfs.ErrNoVault
+	}
+	// Held like every other change to the vault, so a backup or an open can't run beside it.
+	lock, err := acquireLock(ctx, root)
+	if err != nil {
+		return "", err
+	}
+	defer lock.release()
 	p, err := root.ReadPointer()
 	if err != nil {
 		return "", err

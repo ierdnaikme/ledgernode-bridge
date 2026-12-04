@@ -57,6 +57,7 @@ func (s *Session) checkRestoredCopy(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer wire.Wipe(key)
 	m, _, err := protooutbox.OpenManifest(key.Public().(ed25519.PublicKey), signed)
 	if err != nil || m.RecipientID != recipient || m.ConnectorID != s.gate.ConnectorID {
 		return nil //nolint:nilerr // a manifest that doesn't verify is not evidence of anything
@@ -118,6 +119,7 @@ func (s *Session) repairOutbox(ctx context.Context, now time.Time) (RepairOutcom
 	if err != nil {
 		return out, err
 	}
+	defer wire.Wipe(key)
 	if changed || !s.manifestCurrent(ctx, recipient, key) {
 		if err := outbox.WriteManifest(ctx, s.db, s.root, s.gate.ConnectorID, recipient, key); err != nil &&
 			!errors.Is(err, outbox.ErrNoManifest) && !errors.Is(err, outbox.ErrNotPaired) {

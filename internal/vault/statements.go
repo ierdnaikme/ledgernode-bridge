@@ -138,6 +138,7 @@ func (s *Session) applyStatements(ctx context.Context, now time.Time) (Statement
 	if err != nil {
 		return out, err
 	}
+	defer wire.Wipe(key)
 	// A pairing without its first manifest, or without an outbox row yet, has no manifest to write.
 	if err := outbox.WriteManifest(ctx, s.db, s.root, s.gate.ConnectorID, recipient, key); err != nil &&
 		!errors.Is(err, outbox.ErrNoManifest) && !errors.Is(err, outbox.ErrNotPaired) {

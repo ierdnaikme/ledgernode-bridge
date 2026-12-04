@@ -40,6 +40,7 @@ func (s *Session) Build(ctx context.Context, recipient wire.UUID, bridgeVersion 
 	if err != nil {
 		return out, err
 	}
+	defer wire.Wipe(bankKey)
 	var recipientKey []byte
 	if err := s.db.QueryRowContext(ctx, `SELECT recipient_key FROM pairing WHERE recipient_id = ?`,
 		recipient.Bytes()).Scan(&recipientKey); err != nil {
