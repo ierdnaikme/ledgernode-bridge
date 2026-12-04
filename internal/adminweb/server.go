@@ -281,6 +281,9 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 func setAdminHeaders(h http.Header) {
 	front.SetHeaders(h)
 	h.Set("Content-Security-Policy", adminCSP)
+	// Same-origin (not no-referrer) so Firefox sends the real Origin header on form POSTs instead
+	// of "null", while cross-origin navigations (such as to banks) still receive no Referer.
+	h.Set("Referrer-Policy", "same-origin")
 }
 
 func (s *Server) currentSession(r *http.Request) (*Session, bool) {

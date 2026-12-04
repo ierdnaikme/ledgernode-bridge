@@ -32,7 +32,8 @@ no header is read, and every connection counts as one address, the host's own. I
 
 **Headers.** Duplicate `Host`, `Content-Type`, `Content-Length`, `Authorization`, `Idempotency-Key`, `Range` and
 `X-LNB-Signature` headers are refused. A route that takes no body refuses one. Every answer carries
-`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive
+`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (`same-origin` on the
+admin pages, so browsers send `Origin` on form posts without leaking a referrer to other sites), a restrictive
 `Content-Security-Policy` and `Permissions-Policy`, `X-Frame-Options: DENY` and same-origin opener and resource
 policies. No request header is ever logged.
 

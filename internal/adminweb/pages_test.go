@@ -104,7 +104,7 @@ func checkPageHeaders(t *testing.T, path string, rec *httptest.ResponseRecorder)
 	want := map[string]string{
 		"Cache-Control":           "no-store",
 		"X-Content-Type-Options":  "nosniff",
-		"Referrer-Policy":         "no-referrer",
+		"Referrer-Policy":         "same-origin",
 		"X-Frame-Options":         "DENY",
 		"Content-Security-Policy": adminCSP,
 	}
