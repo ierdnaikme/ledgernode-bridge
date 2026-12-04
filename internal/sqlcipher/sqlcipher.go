@@ -15,9 +15,25 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"syscall"
 
 	sqlite3 "github.com/mattn/go-sqlite3"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 )
+
+func init() { durable.RegisterNoRoom(IsFull) }
+
+// IsFull reports an error SQLite gave for want of room: SQLITE_FULL, which carries no errno, or an
+// error whose system errno is ENOSPC or EDQUOT. It reads the codes, never the text
+// (spec/operations.md, section 7).
+func IsFull(err error) bool {
+	var se sqlite3.Error
+	if !errors.As(err, &se) {
+		return false
+	}
+	return se.Code == sqlite3.ErrFull || se.SystemErrno == syscall.ENOSPC || se.SystemErrno == syscall.EDQUOT
+}
 
 // KeySize is the length of the raw SQLCipher key. It is derived material, never a passphrase: a
 // human string must never reach SQLCipher's passphrase interface.
@@ -110,7 +126,10 @@ func newKeyedConnector(path string, key [KeySize]byte) *keyedConnector {
 func (c *keyedConnector) Connect(_ context.Context) (driver.Conn, error) {
 	var conn driver.Conn
 	err := withArmedKey(c.key, c.path, func() error {
-		opened, openErr := c.driver.Open(c.path)
+		// Every transaction begins IMMEDIATE: one that reads and then writes would otherwise fail at
+		// once with SQLITE_BUSY, ignoring busy_timeout, beside another writer. The driver strips the
+		// query from a plain path, so SQLite opens c.path, which the auto-extension compares.
+		opened, openErr := c.driver.Open(c.path + "?_txlock=immediate")
 		if openErr != nil {
 			return openErr
 		}

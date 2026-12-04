@@ -261,9 +261,26 @@ func FreeBytes(path string) (uint64, error) {
 }
 
 // IsNoRoom reports an error the file system gave for want of room: ENOSPC or EDQUOT, and nothing
-// else.
+// else, either as an errno or as another package's typed error a reader registered for it.
 func IsNoRoom(err error) bool {
-	return errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT)
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
+		return true
+	}
+	for _, read := range noRoomReaders {
+		if read(err) {
+			return true
+		}
+	}
+	return false
+}
+
+// noRoomReaders recognize a want of room in errors that carry no errno IsNoRoom can unwrap, such as
+// SQLite's, which reports a full disk as its own result code.
+var noRoomReaders []func(error) bool
+
+// RegisterNoRoom adds a reader to IsNoRoom. Call it only from a package's init.
+func RegisterNoRoom(read func(error) bool) {
+	noRoomReaders = append(noRoomReaders, read)
 }
 
 // ErrNoRoom is returned by HaveRoom when the file system has less room than asked.

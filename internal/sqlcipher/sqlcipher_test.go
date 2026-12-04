@@ -8,13 +8,18 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	sqlite3 "github.com/mattn/go-sqlite3"
+
+	"github.com/ierdnaikme/ledgernode-bridge/internal/durable"
 )
 
 // TestPackagingGate is the assertion half of the SQLCipher packaging gate: the linked library must
@@ -326,4 +331,73 @@ func testKey(seed byte) [KeySize]byte {
 	}
 
 	return key
+}
+
+// A database that runs out of pages fails with SQLITE_FULL, which carries no errno: it still reads as
+// no room, by its code, through durable.IsNoRoom as every caller asks.
+func TestFullDatabaseIsNoRoom(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	database, _ := openTestDatabase(t, testKey(0x33))
+	defer func() { _ = database.Close() }()
+	if _, err := database.ExecContext(ctx, "CREATE TABLE t (b BLOB)"); err != nil {
+		t.Fatal(err)
+	}
+	var pages int
+	if err := database.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, fmt.Sprintf("PRAGMA max_page_count = %d", pages+2)); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	for i := 0; i < 100 && err == nil; i++ {
+		_, err = database.ExecContext(ctx, "INSERT INTO t VALUES (zeroblob(2048))")
+	}
+	var se sqlite3.Error
+	if !errors.As(err, &se) || se.Code != sqlite3.ErrFull {
+		t.Fatalf("control: want SQLITE_FULL, got %v", err)
+	}
+	wrapped := fmt.Errorf("fetch: %w", err)
+	if !IsFull(wrapped) || !durable.IsNoRoom(wrapped) {
+		t.Fatalf("SQLITE_FULL is not no room: %v", err)
+	}
+	if IsFull(errors.New("database or disk is full")) || durable.IsNoRoom(sqlite3.Error{Code: sqlite3.ErrConstraint}) {
+		t.Fatal("no room read from text, or from another code")
+	}
+	if !durable.IsNoRoom(sqlite3.Error{Code: sqlite3.ErrIoErr, SystemErrno: syscall.ENOSPC}) {
+		t.Fatal("an I/O error with ENOSPC is not no room")
+	}
+}
+
+// A transaction takes the write lock when it begins, so a second writer waits at BEGIN rather than
+// failing later, past its busy timeout, on its first write after a read.
+func TestTransactionsBeginImmediate(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	first, path := openTestDatabase(t, testKey(0x44))
+	second, err := Open(ctx, path, testKey(0x44))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = second.Close() }()
+	tx, err := first.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	waitCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	other, err := second.BeginTx(waitCtx, nil)
+	if err == nil {
+		_ = other.Rollback()
+		t.Fatal("a second transaction began while the first held the database")
+	}
+	_ = tx.Rollback()
+	// Control: once the first ends, the second begins.
+	other, err = second.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("after the first ended: %v", err)
+	}
+	_ = other.Rollback()
 }
