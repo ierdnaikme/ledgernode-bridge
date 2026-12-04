@@ -699,6 +699,9 @@ func cmdDownloadStream(cfg config, args []string) error {
 	}
 	buf := make([]byte, pauseAfter)
 	n1, err1 := io.ReadFull(resp.Body, buf)
+	// A test waits for this line before it acts, so its action falls inside the pause however
+	// long the phone took to start.
+	fmt.Fprintln(os.Stderr, "paused")
 	time.Sleep(pauseFor)
 	rest, err2 := io.ReadAll(resp.Body)
 	return writeJSON(map[string]any{

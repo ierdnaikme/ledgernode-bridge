@@ -304,9 +304,17 @@ sync_r="$(phone "${p3}" sync)"
 assert_eq "revoke sync state" "$(printf '%s' "${sync_r}" | json_field state)" "delivery_ready"
 
 dl_out="${tmp_dir}/dl.json"
-phone "${p3}" download-stream --pause-after 4096 --pause-for 2s >"${dl_out}" &
+dl_err="${tmp_dir}/dl.err"
+phone "${p3}" download-stream --pause-after 4096 --pause-for 5s >"${dl_out}" 2>"${dl_err}" &
 dl_pid=$!
-sleep 0.5
+# Revoke inside the phone's pause: wait until it has read its first bytes, not a fixed time, since
+# starting the phone's container takes longer on a slow host.
+for _ in {1..120}; do
+  grep -qx paused "${dl_err}" && break
+  kill -0 "${dl_pid}" 2>/dev/null || break
+  sleep 0.25
+done
+grep -qx paused "${dl_err}" || { echo "the download never started:" >&2; cat "${dl_err}" >&2; exit 1; }
 "${c3[@]}" exec -T bridge /usr/local/bin/lnbridge revoke-phone >/dev/null
 wait "${dl_pid}"
 
