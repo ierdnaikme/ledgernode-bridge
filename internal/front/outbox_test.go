@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -97,12 +98,21 @@ func newOutboxRig(t *testing.T, idle, readTimeout time.Duration) *outboxRig {
 // body the caller reads at its own pace.
 func (r *outboxRig) open(t *testing.T, path string, headers ...string) (*http.Response, net.Conn) {
 	t.Helper()
-	d := net.Dialer{Control: nil}
+	// The receive buffer is set before the connection is made: set after, Linux has already offered
+	// a large window, and the whole batch fits in the kernel's buffers before the test reads a byte.
+	d := net.Dialer{Control: func(_, _ string, c syscall.RawConn) error {
+		var serr error
+		if err := c.Control(func(fd uintptr) {
+			serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF, 8<<10) //nolint:gosec // a socket descriptor
+		}); err != nil {
+			return err
+		}
+		return serr
+	}}
 	conn, err := d.DialContext(t.Context(), "tcp", r.addr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = conn.(*net.TCPConn).SetReadBuffer(8 << 10)
 	var req strings.Builder
 	fmt.Fprintf(&req, "GET %s HTTP/1.1\r\nHost: bridge.example.com\r\nX-Forwarded-For: 192.0.2.1\r\nAuthorization: Bearer %s\r\n", path, r.in.Token())
 	for i := 0; i+1 < len(headers); i += 2 {
@@ -285,6 +295,9 @@ func TestRevokeDuringDownload(t *testing.T) {
 func TestNewDownloadEndsTheRunningOne(t *testing.T) {
 	t.Parallel()
 	r := newOutboxRig(t, 0, readTimeout)
+	// One chunk for the whole batch: the check before each chunk can't end the first download, only
+	// the cut of a blocked write and the check before each piece.
+	r.box.chunk = 8 << 20
 	m, files, _ := delivery(t, r.in, 8<<20)
 	path := "/v1/outbox/" + m.Batches[0].ExportID.String()
 	resp, _ := r.open(t, path)
@@ -292,13 +305,26 @@ func TestNewDownloadEndsTheRunningOne(t *testing.T) {
 	if _, err := io.ReadFull(resp.Body, first); err != nil {
 		t.Fatal(err)
 	}
+	// The first download is now held back by its reader, which reads no more until the end: front
+	// is blocked in a write with the idle limit (60 seconds) ahead of it.
+	if strings.Contains(r.log.String(), "outbox: sent") {
+		t.Fatalf("control: the first download ended before the second began: %q", r.log.String())
+	}
 	if resp2, b := r.get(t, path); resp2.StatusCode != 200 || !bytes.Equal(b, files[0]) {
 		t.Fatalf("the new download: %d", resp2.StatusCode)
 	}
+	// The blocked write ends at once, well before the idle limit, and says why.
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(r.log.String(), "replaced or closed") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the replaced download is still blocked; log %q", r.log.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if strings.Contains(r.log.String(), ": write ") {
+		t.Fatalf("the replaced download ended as a write error: %q", r.log.String())
+	}
 	if _, err := io.ReadAll(resp.Body); err == nil {
 		t.Fatal("the replaced download went on")
-	}
-	if !strings.Contains(r.log.String(), "replaced or closed") {
-		t.Fatalf("log %q", r.log.String())
 	}
 }

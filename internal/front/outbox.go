@@ -210,6 +210,21 @@ func (o *Outbox) serve(ctx context.Context, w http.ResponseWriter, f *os.File, p
 	}
 	began := time.Now()
 	_ = rc.SetWriteDeadline(time.Now().Add(idle))
+	// A download that is replaced or whose request ends may be blocked in a write to a reader that
+	// stopped reading. Ending ctx moves the write deadline to now, so that write returns at once
+	// rather than after the idle limit. The deadline is set again before each piece, and ctx is
+	// checked after it, so a piece never undoes the cut.
+	cutDone := make(chan struct{})
+	stopCut := context.AfterFunc(ctx, func() {
+		defer close(cutDone)
+		_ = rc.SetWriteDeadline(time.Now())
+	})
+	defer func() {
+		// rc must not be used once the handler returns.
+		if !stopCut() {
+			<-cutDone
+		}
+	}()
 	w.WriteHeader(status)
 	buf := make([]byte, chunk)
 	var written int64
@@ -218,6 +233,12 @@ func (o *Outbox) serve(ctx context.Context, w http.ResponseWriter, f *os.File, p
 			time.Since(began).Round(time.Millisecond), why, err)
 		// Cut the connection: the body is short, and the phone resumes with a range.
 		panic(http.ErrAbortHandler)
+	}
+	failed := func(err error) {
+		if ctx.Err() != nil {
+			stop("replaced or closed", ctx.Err())
+		}
+		stop("write", err)
 	}
 	for off := start; off <= end; {
 		if ctx.Err() != nil {
@@ -233,11 +254,14 @@ func (o *Outbox) serve(ctx context.Context, w http.ResponseWriter, f *os.File, p
 		for p := 0; p < n; {
 			q := min(p+downloadPiece, n)
 			_ = rc.SetWriteDeadline(time.Now().Add(idle))
+			if ctx.Err() != nil {
+				stop("replaced or closed", ctx.Err())
+			}
 			if _, err := w.Write(buf[p:q]); err != nil {
-				stop("write", err)
+				failed(err)
 			}
 			if err := rc.Flush(); err != nil {
-				stop("write", err)
+				failed(err)
 			}
 			written += int64(q - p)
 			if o.onWrite != nil {
