@@ -500,7 +500,11 @@ func (w *Work) Rename(name string) {
 }
 
 // Deadline is the work's hard limit. Only SetLimits moves it, as a session begins.
-func (w *Work) Deadline() time.Time { return w.deadline }
+func (w *Work) Deadline() time.Time {
+	w.life.mu.Lock()
+	defer w.life.mu.Unlock()
+	return w.deadline
+}
 
 // Limits returns an admin session's idle time and its whole length; idle is zero for other work.
 func (w *Work) Limits() (idle, total time.Duration) {

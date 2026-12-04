@@ -72,6 +72,11 @@ func NewRunner(cfg SyncConfig) Runner {
 			if eb, gc, err = cfg.Banks(s.DB().DB, now()); err != nil {
 				return fail("providers", err)
 			}
+			// A source with background work (GoCardless's deletions) ends it before the vault
+			// closes the database it runs on.
+			if w, ok := gc.(interface{ Wait() }); ok {
+				defer w.Wait()
+			}
 		}
 		out, err := s.Fetch(ctx, vault.FetchConfig{EnableBanking: eb, GoCardless: gc, Recipient: job.Recipient,
 			Deadline: job.Deadline, Now: now})

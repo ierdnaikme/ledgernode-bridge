@@ -53,11 +53,13 @@ func write(b *bytes.Buffer, v any) error {
 		}
 		b.WriteString(strconv.Itoa(x))
 	case int64:
-		if x < 0 {
+		if x < 0 || x > MaxInt {
 			return ErrValue
 		}
 		b.WriteString(strconv.FormatInt(x, 10))
 	case uint64:
+		// The full range: inherited documents allow it (spec/conventions.md, section 2), and a
+		// reader's Int refuses above MaxInt.
 		b.WriteString(strconv.FormatUint(x, 10))
 	case string:
 		if !PlainText(x) {

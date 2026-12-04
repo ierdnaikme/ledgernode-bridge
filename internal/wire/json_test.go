@@ -120,7 +120,8 @@ func TestMarshalSortsAndRefuses(t *testing.T) {
 	if string(b) != `{"a":["x",null,false],"b":2,"c":{"y":"q","z":1}}` {
 		t.Fatalf("got %s", b)
 	}
-	for _, v := range []any{Object{"a": "é"}, Object{"a": -1}, Object{"a": 1.5}, Object{"a\"": 1}} {
+	for _, v := range []any{Object{"a": "é"}, Object{"a": -1}, Object{"a": 1.5}, Object{"a\"": 1},
+		Object{"a": int64(MaxInt + 1)}} {
 		if _, err := Marshal(v); err == nil {
 			t.Errorf("%v written", v)
 		}

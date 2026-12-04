@@ -79,7 +79,8 @@ func New(db *sql.DB, cfg Config) (*Set, error) {
 	return &Set{EnableBanking: ebs, GoCardless: gcs, Lifecycle: lifecycle}, nil
 }
 
-// Sources are the transaction sources a sync fetches from, on the open vault's database.
+// Sources are the transaction sources a sync fetches from, on the open vault's database. The
+// GoCardless source has Set.Close's Wait; the sync calls it before the vault closes.
 func Sources(db *sql.DB, cfg Config) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
 	set, err := New(db, cfg)
 	if err != nil {
