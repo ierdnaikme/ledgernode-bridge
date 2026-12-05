@@ -20,22 +20,31 @@ const (
 	idleMinutesKey  = "admin_idle_minutes"
 	totalMinutesKey = "admin_total_minutes"
 
-	defaultIdleMinutes  = 15
-	defaultTotalMinutes = 60
-	minIdleMinutes      = 5
-	minTotalMinutes     = 15
-	maxTotalMinutes     = 60
+	defaultIdleMinutes        = 15
+	defaultTotalMinutes       = 60
+	minIdleMinutes            = 5
+	minTotalMinutes           = 15
+	maxTotalMinutes           = 60
+	defaultInitialHistoryDays = 90
+	minInitialHistoryDays     = 1
+	maxInitialHistoryDays     = state.MaximumFetchHistory
 )
 
 // adminSettings are the settings page's values, stored in the vault.
 type adminSettings struct {
-	IdleMinutes  int
-	TotalMinutes int
-	Balances     bool // payload version 2: each account's booked balance goes with its rows
+	IdleMinutes        int
+	TotalMinutes       int
+	InitialHistoryDays int
+	Balances           bool // payload version 2: each account's booked balance goes with its rows
 }
 
 func defaultAdminSettings() adminSettings {
-	return adminSettings{IdleMinutes: defaultIdleMinutes, TotalMinutes: defaultTotalMinutes, Balances: true}
+	return adminSettings{
+		IdleMinutes:        defaultIdleMinutes,
+		TotalMinutes:       defaultTotalMinutes,
+		InitialHistoryDays: defaultInitialHistoryDays,
+		Balances:           true,
+	}
 }
 
 // check says what is outside the bounds, or "" when nothing is.
@@ -45,6 +54,8 @@ func (a adminSettings) check() string {
 		return fmt.Sprintf("A session lasts between %d and %d minutes in all.", minTotalMinutes, maxTotalMinutes)
 	case a.IdleMinutes < minIdleMinutes || a.IdleMinutes > a.TotalMinutes:
 		return fmt.Sprintf("The idle time is between %d minutes and the session's whole length.", minIdleMinutes)
+	case a.InitialHistoryDays < minInitialHistoryDays || a.InitialHistoryDays > maxInitialHistoryDays:
+		return fmt.Sprintf("First fetch history is between %d and %d days.", minInitialHistoryDays, maxInitialHistoryDays)
 	}
 	return ""
 }
@@ -57,8 +68,8 @@ func (a adminSettings) limits() (idle, total time.Duration) {
 // off, as the bank code reads it; setup stores them on.
 func readAdminSettings(ctx context.Context, db *sql.DB) (adminSettings, error) {
 	a := defaultAdminSettings()
-	rows, err := db.QueryContext(ctx, `SELECT key, value FROM settings WHERE key IN (?, ?, ?)`,
-		idleMinutesKey, totalMinutesKey, state.IncludeBalancesKey)
+	rows, err := db.QueryContext(ctx, `SELECT key, value FROM settings WHERE key IN (?, ?, ?, ?)`,
+		idleMinutesKey, totalMinutesKey, state.FetchHistoryKey, state.IncludeBalancesKey)
 	if err != nil {
 		return a, err
 	}
@@ -70,15 +81,18 @@ func readAdminSettings(ctx context.Context, db *sql.DB) (adminSettings, error) {
 			return a, err
 		}
 		switch k {
-		case idleMinutesKey, totalMinutesKey:
+		case idleMinutesKey, totalMinutesKey, state.FetchHistoryKey:
 			n, err := strconv.Atoi(v)
 			if err != nil {
 				return a, fmt.Errorf("adminweb: setting %s is not a number", k)
 			}
-			if k == idleMinutesKey {
+			switch k {
+			case idleMinutesKey:
 				a.IdleMinutes = n
-			} else {
+			case totalMinutesKey:
 				a.TotalMinutes = n
+			case state.FetchHistoryKey:
+				a.InitialHistoryDays = n
 			}
 		case state.IncludeBalancesKey:
 			a.Balances = v == "1"
@@ -90,7 +104,7 @@ func readAdminSettings(ctx context.Context, db *sql.DB) (adminSettings, error) {
 	if a.check() != "" {
 		// A stored value out of today's bounds gives way to the defaults rather than lock anyone out.
 		d := defaultAdminSettings()
-		a.IdleMinutes, a.TotalMinutes = d.IdleMinutes, d.TotalMinutes
+		a.IdleMinutes, a.TotalMinutes, a.InitialHistoryDays = d.IdleMinutes, d.TotalMinutes, d.InitialHistoryDays
 	}
 	return a, nil
 }
@@ -111,6 +125,7 @@ func writeAdminSettings(ctx context.Context, db *sql.DB, a adminSettings, now ti
 	for k, v := range map[string]string{
 		idleMinutesKey:           strconv.Itoa(a.IdleMinutes),
 		totalMinutesKey:          strconv.Itoa(a.TotalMinutes),
+		state.FetchHistoryKey:    strconv.Itoa(a.InitialHistoryDays),
 		state.IncludeBalancesKey: balances,
 	} {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
@@ -143,10 +158,18 @@ func (s *Server) applySessionSettings(sess *Session) adminSettings {
 type settingsData struct {
 	adminSettings
 	MinIdle, MinTotal, MaxTotal int
+	MinHistory, MaxHistory      int
 }
 
 func settingsPageData(a adminSettings) settingsData {
-	return settingsData{adminSettings: a, MinIdle: minIdleMinutes, MinTotal: minTotalMinutes, MaxTotal: maxTotalMinutes}
+	return settingsData{
+		adminSettings: a,
+		MinIdle:       minIdleMinutes,
+		MinTotal:      minTotalMinutes,
+		MaxTotal:      maxTotalMinutes,
+		MinHistory:    minInitialHistoryDays,
+		MaxHistory:    maxInitialHistoryDays,
+	}
 }
 
 func (s *Server) settingsGet(w http.ResponseWriter, r *http.Request) {
@@ -167,11 +190,12 @@ func (s *Server) settingsGet(w http.ResponseWriter, r *http.Request) {
 func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request) {
 	p := page(r, "settings", "Settings", nil)
 	a := adminSettings{Balances: r.PostFormValue("balances") == "on"}
-	var errIdle, errTotal error
+	var errIdle, errTotal, errHistory error
 	a.IdleMinutes, errIdle = strconv.Atoi(strings.TrimSpace(r.PostFormValue("idle_minutes")))
 	a.TotalMinutes, errTotal = strconv.Atoi(strings.TrimSpace(r.PostFormValue("total_minutes")))
-	if errIdle != nil || errTotal != nil {
-		p.Error = "Type the minutes as whole numbers."
+	a.InitialHistoryDays, errHistory = strconv.Atoi(strings.TrimSpace(r.PostFormValue("initial_history_days")))
+	if errIdle != nil || errTotal != nil || errHistory != nil {
+		p.Error = "Type the minutes and days as whole numbers."
 		p.Page = settingsPageData(a)
 		renderPage(w, http.StatusBadRequest, "page-settings", p)
 		return

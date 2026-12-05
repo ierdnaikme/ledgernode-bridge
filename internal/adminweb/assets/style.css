@@ -415,6 +415,14 @@ svg {
   gap: 0.75rem;
 }
 
+.card > .card-head {
+  padding: 1.25rem 1.25rem 0;
+}
+
+.card > .card-head + .card-body {
+  padding-top: 0.875rem;
+}
+
 .card-head .titles {
   display: flex;
   flex: 1;
@@ -1096,7 +1104,30 @@ form {
   font-size: 0.8125rem;
 }
 
-input,
+.field label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 0.375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+
+.select-all {
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
   width: 100%;

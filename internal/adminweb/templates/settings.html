@@ -15,9 +15,15 @@
       <input id="total-minutes" name="total_minutes" type="number" inputmode="numeric" min="{{.MinTotal}}" max="{{.MaxTotal}}" value="{{.TotalMinutes}}" required>
       <p class="hint">Between {{.MinTotal}} and {{.MaxTotal}}. Your phone's syncs join an open session.</p>
     </div>
+    <h2>Bank fetches</h2>
+    <div class="field">
+      <label for="initial-history-days">First fetch history (days)</label>
+      <input id="initial-history-days" name="initial_history_days" type="number" inputmode="numeric" min="{{.MinHistory}}" max="{{.MaxHistory}}" value="{{.InitialHistoryDays}}" required>
+      <p class="hint">Between {{.MinHistory}} and {{.MaxHistory}}. How far back Bridge asks on a bank's first fetch (each bank may return less). Later fetches continue from the last one.</p>
+    </div>
     <h2>What the phone receives</h2>
     <div class="field">
-      <label><input type="checkbox" name="balances"{{if .Balances}} checked{{end}}> Send each account's balance with its transactions</label>
+      <label class="check"><input type="checkbox" name="balances"{{if .Balances}} checked{{end}}> Send each account's balance with its transactions</label>
       <p class="hint">Bridge then asks the bank for the balance after each fetch. The app reads files with or without balances.</p>
     </div>
   </div>

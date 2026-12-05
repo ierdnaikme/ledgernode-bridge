@@ -36,7 +36,9 @@ func TestSettingsDefaultsAndBalancesOnInANewVault(t *testing.T) {
 	a := signIn(t, srv.Handler(front.AdminPort), testPass)
 	body := a.get("/ui/settings").Body.String()
 	for _, want := range []string{`name="idle_minutes" type="number" inputmode="numeric" min="5" max="60" value="15"`,
-		`name="total_minutes" type="number" inputmode="numeric" min="15" max="60" value="60"`, `name="balances" checked`} {
+		`name="total_minutes" type="number" inputmode="numeric" min="15" max="60" value="60"`,
+		`name="initial_history_days" type="number" inputmode="numeric" min="1" max="730" value="90"`,
+		`name="balances" checked`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("settings page lacks %q", want)
 		}
@@ -51,28 +53,35 @@ func TestSettingsRefuseValuesOutOfBounds(t *testing.T) {
 	root := newTestVault(t, testPass)
 	srv, _, _ := newTestServer(t, root, clk, limits.New(clk.Now))
 	a := signIn(t, srv.Handler(front.AdminPort), testPass)
-	for _, c := range []struct{ idle, total string }{
-		{"4", "60"},   // idle below its floor
-		{"30", "61"},  // whole length above the hour
-		{"15", "14"},  // whole length below its floor
-		{"40", "30"},  // idle longer than the session
-		{"ten", "60"}, // not a number
-		{"", "60"},
+	for _, c := range []struct{ idle, total, history string }{
+		{"4", "60", "90"},     // idle below its floor
+		{"30", "61", "90"},    // whole length above the hour
+		{"15", "14", "90"},    // whole length below its floor
+		{"40", "30", "90"},    // idle longer than the session
+		{"ten", "60", "90"},   // not a number
+		{"", "60", "90"},      // empty idle
+		{"15", "60", "0"},     // history below its floor
+		{"15", "60", "731"},   // history above its cap
+		{"15", "60", "month"}, // history not a number
 	} {
-		rec := a.post("/ui/settings", url.Values{"idle_minutes": {c.idle}, "total_minutes": {c.total}})
+		rec := a.post("/ui/settings", url.Values{
+			"idle_minutes":         {c.idle},
+			"total_minutes":        {c.total},
+			"initial_history_days": {c.history},
+		})
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `role="alert"`) {
-			t.Errorf("idle %q total %q: %d", c.idle, c.total, rec.Code)
+			t.Errorf("idle %q total %q history %q: %d", c.idle, c.total, c.history, rec.Code)
 		}
 	}
 	if got := storedSettings(t, root); got != defaultAdminSettings() {
 		t.Fatalf("a refused value was stored: %+v", got)
 	}
 	// Control: values inside the bounds are stored, balances off with them.
-	rec := a.post("/ui/settings", url.Values{"idle_minutes": {"5"}, "total_minutes": {"15"}})
+	rec := a.post("/ui/settings", url.Values{"idle_minutes": {"5"}, "total_minutes": {"15"}, "initial_history_days": {"180"}})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Saved.") {
 		t.Fatalf("valid values: %d %q", rec.Code, rec.Body.String())
 	}
-	if got := storedSettings(t, root); got != (adminSettings{IdleMinutes: 5, TotalMinutes: 15, Balances: false}) {
+	if got := storedSettings(t, root); got != (adminSettings{IdleMinutes: 5, TotalMinutes: 15, InitialHistoryDays: 180, Balances: false}) {
 		t.Fatalf("stored: %+v", got)
 	}
 }
@@ -83,7 +92,7 @@ func TestChangedSessionLengthsApplyToTheNextSession(t *testing.T) {
 	srv, _, _ := newTestServer(t, root, clk, limits.New(clk.Now))
 	h := srv.Handler(front.AdminPort)
 	first := signIn(t, h, testPass)
-	if rec := first.post("/ui/settings", url.Values{"idle_minutes": {"5"}, "total_minutes": {"20"}, "balances": {"on"}}); rec.Code != http.StatusOK {
+	if rec := first.post("/ui/settings", url.Values{"idle_minutes": {"5"}, "total_minutes": {"20"}, "initial_history_days": {"90"}, "balances": {"on"}}); rec.Code != http.StatusOK {
 		t.Fatalf("save: %d", rec.Code)
 	}
 	// The session that changed them keeps its own lengths: 6 idle minutes don't end it.

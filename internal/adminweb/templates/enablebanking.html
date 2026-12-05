@@ -19,7 +19,7 @@
       {{if .Configured}}<dt>Application id</dt><dd class="mono">{{.ApplicationID}}</dd>{{end}}
       <dt>Key fingerprint</dt><dd class="mono">{{.Key.Fingerprint}}</dd>
       <dt>Key made</dt><dd>{{.MadeAt}}</dd>
-      <dt>Redirect URL</dt><dd class="mono">{{.CallbackURL}}</dd>
+      <dt>Redirect URL</dt><dd class="mono select-all">{{.CallbackURL}}</dd>
     </dl>
     {{with .Check}}<dl class="kv">
       {{if .ApplicationName}}<dt>Name at Enable Banking</dt><dd>{{.ApplicationName}}</dd>{{end}}
@@ -35,10 +35,10 @@
     {{if not .Configured}}<ol>
       <li>In Enable Banking's control panel, register a new application.</li>
       <li>Paste the public key below when it asks for one, as text.</li>
-      <li>Add the redirect URL <span class="mono">{{.CallbackURL}}</span>.</li>
+      <li>Add the redirect URL <span class="mono select-all">{{.CallbackURL}}</span>.</li>
       <li>Type the application id it gives you here.</li>
     </ol>{{end}}
-    <div class="field"><label for="public-key">Public key</label><textarea id="public-key" class="mono" rows="14" readonly spellcheck="false">{{.Key.PublicKeyPEM}}</textarea></div>
+    <div class="field"><label for="public-key">Public key</label><textarea id="public-key" class="mono select-all" rows="14" readonly spellcheck="false">{{.Key.PublicKeyPEM}}</textarea></div>
     <form method="post" action="/ui/eb/app">
       <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
       <div class="field">
