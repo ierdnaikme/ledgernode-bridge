@@ -116,10 +116,11 @@ overlays for tests only.
 
 A version tag, pushed on its own, starts `.github/workflows/release.yml`, and nothing else does. It runs
 `govulncheck` with the toolchain `go.mod` pins, collects the licences and scans the native SBOM
-(`scripts/native-sbom.sh`); then it builds the image for `linux/amd64` and `linux/arm64` with provenance and an
-SBOM, pushes it to `ghcr.io/ierdnaikme/ledgernode-bridge` under the tag, signs the digest with cosign keyless
-(the certificate names the workflow at the tag), attests the native SBOM, runs `verify-image.sh` and prints the
-digest. A second job rebuilds the binary on a clean host and compares it. There are no GitHub Releases. The image
+(`scripts/native-sbom.sh`); then it builds the image for `linux/amd64` and `linux/arm64`, each on a runner of its own
+architecture with no emulation, with provenance and an SBOM. A third job joins the two under the tag in
+`ghcr.io/ierdnaikme/ledgernode-bridge`, signs the digest with cosign keyless (the certificate names the
+workflow at the tag), attests the native SBOM, runs `verify-image.sh` and prints the digest. A last job
+rebuilds each platform's binary on a clean host of that platform and compares it. There are no GitHub Releases. The image
 carries `THIRD_PARTY_NOTICES.md` and every licence in `/usr/share/doc/lnbridge/`;
 `scripts/collect-go-licenses.sh` stops the image build if a linked module has none.
 
