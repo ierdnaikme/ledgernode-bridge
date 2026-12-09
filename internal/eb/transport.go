@@ -121,9 +121,14 @@ func classifyStatus(status int, content []byte) error {
 		payload.Error = ""
 	}
 	switch payload.Error {
-	case "AUTHORIZATION_NOT_PROVIDED", "WRONG_CREDENTIALS_PROVIDED":
+	case "AUTHORIZATION_NOT_PROVIDED", "WRONG_CREDENTIALS_PROVIDED", "UNAUTHORIZED_ACCESS":
 		return ErrInvalidCredential
-	case "EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION":
+	// A session or account the application no longer knows, for example after its key or the
+	// application itself was replaced, needs a new authorization just like an expired one. Without
+	// these codes, a 400, 404 or 422 would read as an unusable response and tell the owner the bank
+	// is unreachable.
+	case "EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION",
+		"SESSION_DOES_NOT_EXIST", "WRONG_SESSION_STATUS", "ACCOUNT_DOES_NOT_EXIST":
 		return ErrConsentExpired
 	case "ASPSP_RATE_LIMIT_EXCEEDED":
 		return ErrRateLimited

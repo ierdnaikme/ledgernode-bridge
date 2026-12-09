@@ -124,6 +124,10 @@ func TestProviderAnswersBecomeJobClasses(t *testing.T) {
 	}{
 		{name: "consent ended", connections: 1, contacts: 1, state: api.Failed, class: api.BankAttentionRequired,
 			fail: func(f *ebfake.Server) { f.Fail("/accounts/", 401, `{"error":"EXPIRED_SESSION"}`) }},
+		{name: "session gone after a key replacement", connections: 1, contacts: 1, state: api.Failed, class: api.BankAttentionRequired,
+			fail: func(f *ebfake.Server) { f.Fail("/accounts/", 404, `{"error":"ACCOUNT_DOES_NOT_EXIST"}`) }},
+		{name: "key not accepted", connections: 1, contacts: 1, state: api.Failed, class: api.BankAttentionRequired,
+			fail: func(f *ebfake.Server) { f.Fail("/accounts/", 400, `{"error":"UNAUTHORIZED_ACCESS"}`) }},
 		{name: "bank unreachable", connections: 1, contacts: 1, state: api.Failed, class: api.ProviderUnavailable,
 			fail: func(f *ebfake.Server) { f.Fail("/accounts/", 503, `{"error":"ASPSP_ERROR"}`) }},
 		{name: "bank's rate", connections: 1, contacts: 1, state: api.Failed, class: api.ProviderRateLimited,

@@ -542,3 +542,41 @@ func TestTransactionPagesAreBoundedInTotalBytes(t *testing.T) {
 		t.Fatalf("followed %d pages of 4 MiB, want at most %d", page, want)
 	}
 }
+
+// A session or account Enable Banking no longer knows, as after the application's key or the
+// application itself is replaced, needs a new authorization. These answers come with statuses that
+// carry no meaning of their own, and used to read as an unreachable bank.
+func TestUnknownSessionNeedsReconnection(t *testing.T) {
+	t.Parallel()
+	for _, testCase := range []struct {
+		status int
+		code   string
+		want   error
+		class  string
+	}{
+		{http.StatusNotFound, "SESSION_DOES_NOT_EXIST", ErrConsentExpired, "consent_expired"},
+		{http.StatusNotFound, "ACCOUNT_DOES_NOT_EXIST", ErrConsentExpired, "consent_expired"},
+		{http.StatusUnprocessableEntity, "WRONG_SESSION_STATUS", ErrConsentExpired, "consent_expired"},
+		{http.StatusBadRequest, "UNAUTHORIZED_ACCESS", ErrInvalidCredential, "credentials"},
+		// Control: an undocumented code on the same status still reads as an unusable response.
+		{http.StatusNotFound, "SOMETHING_ELSE", ErrMalformedResponse, "malformed_response"},
+	} {
+		for _, path := range []string{"/sessions/S-1", "/accounts/A-1/transactions"} {
+			mock := newMockEnableBanking(t)
+			service, _, _ := newTestService(t, mock)
+			installTestCredentials(t, service, mock)
+			mock.fail(path, testCase.status, fmt.Sprintf(`{"code":%d,"message":"x","error":%q}`, testCase.status, testCase.code))
+
+			var err error
+			if strings.HasPrefix(path, "/sessions/") {
+				_, err = service.client.SessionDetails(context.Background(), "S-1")
+			} else {
+				_, err = service.client.Transactions(context.Background(), "A-1", "", "")
+			}
+			if !errors.Is(err, testCase.want) || FailureClass(err) != testCase.class {
+				t.Fatalf("%s %d %s = %v (%s), want %s", path, testCase.status, testCase.code, err,
+					FailureClass(err), testCase.class)
+			}
+		}
+	}
+}
