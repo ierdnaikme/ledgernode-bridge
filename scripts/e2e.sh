@@ -81,6 +81,17 @@ phone() {
   fi
 }
 
+# stack_down <project>: removes the stack with its volumes. The fake phone is in the tools profile,
+# and down leaves the volumes of a profile it is not given, so it gets that profile too. Profiles
+# given here replace COMPOSE_PROFILES, so the caddy profile is named again.
+stack_down() {
+  local profiles=(--profile tools)
+  if [[ "${profile}" == caddy ]]; then
+    profiles+=(--profile caddy)
+  fi
+  stack "$1" "${profiles[@]}" down -v --remove-orphans
+}
+
 # start_stack runs in a command substitution, so it records its project in a file the cleanup reads.
 cleanup() {
   local status=$? p
@@ -96,7 +107,7 @@ cleanup() {
     done < <(cat "${tmp_dir}/projects" 2>/dev/null)
   fi
   while read -r p; do
-    [[ -n "${p}" ]] && stack "${p}" down -v --remove-orphans >/dev/null 2>&1 || true
+    [[ -n "${p}" ]] && stack_down "${p}" >/dev/null 2>&1 || true
   done < <(cat "${tmp_dir}/projects" 2>/dev/null)
   rm -rf "${tmp_dir}"
 }
@@ -296,7 +307,6 @@ assert_status() {
 # ---------------------------------------------------------------------------
 echo "=== Scenario 1: history-25k (3 batches, cut & resume) + stale ack ==="
 p1="$(start_stack hist history-25k)"
-c1=(stack "${p1}")
 setup_and_pair "${p1}" history-25k >/dev/null
 
 sync1="$(phone "${p1}" sync)"
@@ -316,7 +326,7 @@ assert_eq "hist sync2 state" "$(printf '%s' "${sync2}" | json_field state)" "no_
 
 stale_ack="$(phone "${p1}" ack --number 1)"
 assert_eq "stale ack result" "$(printf '%s' "${stale_ack}" | json_field result)" "settled"
-"${c1[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p1}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 2: reject of empty-account-name
@@ -341,7 +351,7 @@ if [[ "${status_e}" != *"Rows left out: yes"* ]]; then
   echo "FAIL [empty-account-name status]: expected Rows left out: yes, got: ${status_e}" >&2
   exit 1
 fi
-"${c2[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p2}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 3: revoke during a download
@@ -381,7 +391,7 @@ fi
 
 man_after="$(phone "${p3}" manifest)"
 assert_eq "manifest after revoke status" "$(printf '%s' "${man_after}" | json_field http_status)" "401"
-"${c3[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p3}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 4: restore of an older copy (same host -> restored_copy; new host -> 401)
@@ -426,7 +436,7 @@ done
 
 man_new="$(phone "${p4}" manifest)"
 assert_eq "new-host restore manifest status" "$(printf '%s' "${man_new}" | json_field http_status)" "401"
-"${c4[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p4}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 5: vault process killed during a sync
@@ -467,7 +477,7 @@ assert_eq "killed sync class" "$(printf '%s' "${job_res}" | json_field failure_c
 # Next sync succeeds.
 sync_after_kill="$(phone "${p5}" sync)"
 assert_eq "sync after kill state" "$(printf '%s' "${sync_after_kill}" | json_field state)" "delivery_ready"
-"${c5[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p5}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 6: torn copy refused, then recovered with accept-copy
@@ -498,7 +508,7 @@ PTY_SCRIPT="Type ACCEPT to continue: "$'\t'"ACCEPT\r"$'\n'"Passphrase: "$'\t'"${
 
 sync_ok="$(phone "${p6}" sync)"
 assert_eq "sync after accept-copy state" "$(printf '%s' "${sync_ok}" | json_field state)" "delivery_ready"
-"${c6[@]}" down -v --remove-orphans >/dev/null
+stack_down "${p6}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 7: a reject that names nothing pauses builds until the app's version changes
@@ -525,7 +535,7 @@ assert_eq "paused sync after update state" "$(printf '%s' "${sync_p3}" | json_fi
 imp_p3="$(phone "${p7}" --app-version 1.0.1 import)"
 assert_eq "paused import after update" "$(printf '%s' "${imp_p3}" | json_field imported)" "1"
 assert_status "paused status after update" "${p7}" "Builds paused: no"
-stack "${p7}" down -v --remove-orphans >/dev/null
+stack_down "${p7}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 8: too little room on /data for a fetch
@@ -544,7 +554,7 @@ assert_eq "full sync action" "$(printf '%s' "${sync_f1}" | json_field action)" "
 free_data "${p8}"
 sync_f2="$(phone "${p8}" sync)"
 assert_eq "sync after freeing room state" "$(printf '%s' "${sync_f2}" | json_field state)" "delivery_ready"
-stack "${p8}" down -v --remove-orphans >/dev/null
+stack_down "${p8}" >/dev/null
 
 # ---------------------------------------------------------------------------
 # Scenario 9: the pairing's new root can't be made for want of room, so a rotation is owed
@@ -571,7 +581,7 @@ free_data "${p9}"
 sync_o2="$(phone "${p9}" sync)"
 assert_eq "sync after rotation state" "$(printf '%s' "${sync_o2}" | json_field state)" "delivery_ready"
 assert_status "owed status after rotation" "${p9}" "Rotation owed: no"
-stack "${p9}" down -v --remove-orphans >/dev/null
+stack_down "${p9}" >/dev/null
 
 if [[ "${profile}" == caddy ]]; then
   # -------------------------------------------------------------------------
@@ -596,7 +606,7 @@ s = json.load(sys.stdin)["statuses"]
 if s != {"401": 40}:
     sys.exit("control: straight to the core, the claimed addresses were limited: %s" % s)
 '
-  stack "${p10}" down -v --remove-orphans >/dev/null
+  stack_down "${p10}" >/dev/null
   echo "e2e (caddy): all 10 scenarios passed"
 else
   echo "e2e: all 9 failure scenarios passed"
