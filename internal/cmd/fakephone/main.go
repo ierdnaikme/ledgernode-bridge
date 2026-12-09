@@ -431,9 +431,10 @@ type exportPayload struct {
 func cmdImport(cfg config, args []string) error {
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	var cutAt int64
-	var rejectFirstAccount bool
+	var rejectFirstAccount, rejectUnnamed bool
 	fs.Int64Var(&cutAt, "cut-at", 0, "if > 0, cut each download after N bytes and resume with Range")
 	fs.BoolVar(&rejectFirstAccount, "reject-first-account", false, "reject the batch naming its first account")
+	fs.BoolVar(&rejectUnnamed, "reject-unnamed", false, "reject the batch naming no account and no row")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -492,9 +493,13 @@ func cmdImport(cfg config, args []string) error {
 		if err := json.Unmarshal(opened.Plaintext, &payload); err != nil {
 			return fmt.Errorf("parse payload batch %d: %w", b.Number, err)
 		}
-		if rejectFirstAccount && len(payload.Accounts) > 0 {
-			namedAccounts := []string{payload.Accounts[0].SourceAccountKey}
-			if _, err := sendReject(cfg, &st, m.DeliveryID, b.ExportID, b.Number, "empty_account_name", namedAccounts, []string{}); err != nil {
+		if (rejectFirstAccount && len(payload.Accounts) > 0) || rejectUnnamed {
+			// A reject that names nothing pauses builds until Bridge's or the app's version changes.
+			reason, namedAccounts := "decode.unknown", []string{}
+			if !rejectUnnamed {
+				reason, namedAccounts = "empty_account_name", []string{payload.Accounts[0].SourceAccountKey}
+			}
+			if _, err := sendReject(cfg, &st, m.DeliveryID, b.ExportID, b.Number, reason, namedAccounts, []string{}); err != nil {
 				return err
 			}
 			st.Outbox.DeliveryID = m.DeliveryID

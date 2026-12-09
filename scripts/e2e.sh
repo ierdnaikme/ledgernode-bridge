@@ -16,7 +16,10 @@ export COMPOSE_PROGRESS=plain
 #   4. restore of an older copy on the same host (restored_copy) and on a new host (401)
 #   5. vault process killed during a sync (interrupted -> next sync succeeds)
 #   6. torn copy (refused -> accept-copy -> succeeds)
-#   7. caddy only: strangers' spoofed X-Forwarded-For is replaced by Caddy, so they share one address
+#   7. a reject that names nothing (builds_paused -> a new app version -> succeeds)
+#   8. too little room on /data (disk_full -> room freed -> succeeds)
+#   9. a pairing whose new root can't be made for want of room (rotation_owed -> room freed -> succeeds)
+#  10. caddy only: strangers' spoofed X-Forwarded-For is replaced by Caddy, so they share one address
 #      and the stranger limit stops them; sent straight to the core, it is not (the control)
 
 profile=""
@@ -46,6 +49,15 @@ compose_argv() {
   else
     argv=(docker compose -p "$1" -f deploy/compose.test.yaml)
   fi
+  # A stack marked by small_disk gets a /data of its own size, so filling it runs out of room there.
+  if [[ -f "${tmp_dir}/small-disk-$1" ]]; then
+    argv+=(-f "${tmp_dir}/small-disk.yaml")
+  fi
+}
+
+# small_disk <name>: the stack start_stack makes under this name gets a 64 MiB tmpfs as /data.
+small_disk() {
+  touch "${tmp_dir}/small-disk-${base_project}-$1"
 }
 
 # stack <project> <compose arguments...>: docker compose for one scenario's stack.
@@ -89,6 +101,16 @@ cleanup() {
   rm -rf "${tmp_dir}"
 }
 trap cleanup EXIT
+
+cat > "${tmp_dir}/small-disk.yaml" <<'YAML'
+volumes:
+  data:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=64m,uid=65532,gid=65532,mode=0700
+YAML
 
 if [[ "${profile}" == caddy ]]; then
   # The real Caddyfile, with Caddy's own CA instead of a public one.
@@ -201,8 +223,10 @@ start_stack() {
   echo "${proj}"
 }
 
+# setup_and_pair <project> <scenario> [command]: sets up the vault, installs the fake bank, runs the
+# command if one is given, then pairs the fake phone.
 setup_and_pair() {
-  local proj="$1" scenario="$2"
+  local proj="$1" scenario="$2" before_pair="${3:-}"
   local argv
   compose_argv "${proj}"
   local compose=("${argv[@]}")
@@ -214,6 +238,9 @@ setup_and_pair() {
 
   PTY_SCRIPT="Passphrase: "$'\t'"${pass}\r" \
     pty_exec "${compose[@]}" exec -it bridge /usr/local/bin/lnbridge test-install-bank "${scenario}" >/dev/null
+  if [[ -n "${before_pair}" ]]; then
+    "${before_pair}" "${proj}" >&2
+  fi
 
   pair_log="${tmp_dir}/pair-${proj}.log"
   (
@@ -239,6 +266,30 @@ BUILDKIT_PROGRESS=plain stack "${base_project}-build" build --quiet bridge fakep
 # Helper image already cached locally (golang:1.27.4-bookworm) for volume/pid inspection without
 # pulling extra images.
 helper_img="golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea"
+
+# fill_data <project>: fills the small /data until 4 MiB are left, less than a fetch or a new root
+# asks for (twice the database plus 8 MiB), but enough for the writes a sync makes before it stops.
+fill_data() {
+  docker run --rm -v "$1_data:/data" "${helper_img}" sh -c '
+    free=$(df -Pk /data | awk "NR == 2 { print \$4 }")
+    dd if=/dev/zero of=/data/filler bs=1M count=$((free / 1024 - 4)) status=none
+    df -Pk /data | awk "NR == 2 { print \"free on /data: \" \$4 \" KiB\" }"'
+}
+
+# free_data <project>: removes what fill_data wrote.
+free_data() {
+  docker run --rm -v "$1_data:/data" "${helper_img}" rm -f /data/filler
+}
+
+# assert_status <label> <project> <line>: lnbridge status, which needs no key, prints the line.
+assert_status() {
+  local out
+  out="$(stack "$2" exec -T bridge /usr/local/bin/lnbridge status)"
+  if [[ "${out}" != *"$3"* ]]; then
+    echo "FAIL [$1]: expected '$3' in lnbridge status, got: ${out}" >&2
+    exit 1
+  fi
+}
 
 # ---------------------------------------------------------------------------
 # Scenario 1: history-25k in three batches with cut downloads + stale ack
@@ -449,15 +500,88 @@ sync_ok="$(phone "${p6}" sync)"
 assert_eq "sync after accept-copy state" "$(printf '%s' "${sync_ok}" | json_field state)" "delivery_ready"
 "${c6[@]}" down -v --remove-orphans >/dev/null
 
+# ---------------------------------------------------------------------------
+# Scenario 7: a reject that names nothing pauses builds until the app's version changes
+# ---------------------------------------------------------------------------
+echo "=== Scenario 7: reject naming nothing (builds_paused) ==="
+p7="$(start_stack paused small)"
+setup_and_pair "${p7}" small >/dev/null
+
+sync_p1="$(phone "${p7}" sync)"
+assert_eq "paused sync1 state" "$(printf '%s' "${sync_p1}" | json_field state)" "delivery_ready"
+imp_p1="$(phone "${p7}" import --reject-unnamed)"
+assert_eq "paused import rejected" "$(printf '%s' "${imp_p1}" | json_field rejected)" "1"
+
+# Front stores the reject; the next sync's open applies it, and only then does the gate say so.
+sync_p2="$(phone "${p7}" sync)"
+assert_eq "paused sync2 state" "$(printf '%s' "${sync_p2}" | json_field state)" "failed"
+assert_eq "paused sync2 class" "$(printf '%s' "${sync_p2}" | json_field failure_class)" "builds_paused"
+assert_eq "paused sync2 action" "$(printf '%s' "${sync_p2}" | json_field action)" "update_software"
+assert_status "paused status" "${p7}" "Builds paused: yes"
+
+# A new version of the app ends the pause, and the rejected rows come again.
+sync_p3="$(phone "${p7}" --app-version 1.0.1 sync)"
+assert_eq "paused sync after update state" "$(printf '%s' "${sync_p3}" | json_field state)" "delivery_ready"
+imp_p3="$(phone "${p7}" --app-version 1.0.1 import)"
+assert_eq "paused import after update" "$(printf '%s' "${imp_p3}" | json_field imported)" "1"
+assert_status "paused status after update" "${p7}" "Builds paused: no"
+stack "${p7}" down -v --remove-orphans >/dev/null
+
+# ---------------------------------------------------------------------------
+# Scenario 8: too little room on /data for a fetch
+# ---------------------------------------------------------------------------
+echo "=== Scenario 8: too little room (disk_full) ==="
+small_disk full
+p8="$(start_stack full small)"
+setup_and_pair "${p8}" small >/dev/null
+fill_data "${p8}"
+
+sync_f1="$(phone "${p8}" sync)"
+assert_eq "full sync state" "$(printf '%s' "${sync_f1}" | json_field state)" "failed"
+assert_eq "full sync class" "$(printf '%s' "${sync_f1}" | json_field failure_class)" "disk_full"
+assert_eq "full sync action" "$(printf '%s' "${sync_f1}" | json_field action)" "free_disk_space"
+
+free_data "${p8}"
+sync_f2="$(phone "${p8}" sync)"
+assert_eq "sync after freeing room state" "$(printf '%s' "${sync_f2}" | json_field state)" "delivery_ready"
+stack "${p8}" down -v --remove-orphans >/dev/null
+
+# ---------------------------------------------------------------------------
+# Scenario 9: the pairing's new root can't be made for want of room, so a rotation is owed
+# ---------------------------------------------------------------------------
+echo "=== Scenario 9: rotation owed after pairing (rotation_owed) ==="
+small_disk owed
+p9="$(start_stack owed small)"
+setup_and_pair "${p9}" small fill_data >/dev/null
+if ! tr -d '\r' < "${tmp_dir}/pair-${p9}.log" | grep -q "could not be made yet"; then
+  echo "FAIL [owed pair]: pair did not say the new key is owed" >&2
+  cat "${tmp_dir}/pair-${p9}.log" >&2
+  exit 1
+fi
+assert_status "owed status" "${p9}" "Rotation owed: yes"
+
+# The sync's open tries the rotation again and still has no room.
+sync_o1="$(phone "${p9}" sync)"
+assert_eq "owed sync state" "$(printf '%s' "${sync_o1}" | json_field state)" "failed"
+assert_eq "owed sync class" "$(printf '%s' "${sync_o1}" | json_field failure_class)" "rotation_owed"
+assert_eq "owed sync action" "$(printf '%s' "${sync_o1}" | json_field action)" "check_bridge"
+
+# With room, the next open finishes the rotation and the phone follows the new epoch.
+free_data "${p9}"
+sync_o2="$(phone "${p9}" sync)"
+assert_eq "sync after rotation state" "$(printf '%s' "${sync_o2}" | json_field state)" "delivery_ready"
+assert_status "owed status after rotation" "${p9}" "Rotation owed: no"
+stack "${p9}" down -v --remove-orphans >/dev/null
+
 if [[ "${profile}" == caddy ]]; then
   # -------------------------------------------------------------------------
-  # Scenario 7: the client address Caddy passes on is the fake phone's own
+  # Scenario 10: the client address Caddy passes on is the fake phone's own
   # -------------------------------------------------------------------------
-  echo "=== Scenario 7: spoofed client addresses through Caddy ==="
-  p7="$(start_stack addr small)"
+  echo "=== Scenario 10: spoofed client addresses through Caddy ==="
+  p10="$(start_stack addr small)"
   # Each request claims another address. Caddy replaces the header with the fake phone's address, so
   # the stranger limit (30 a minute per address) stops them.
-  through="$(phone "${p7}" strangers --count 40)"
+  through="$(phone "${p10}" strangers --count 40)"
   printf '%s' "${through}" | python3 -c '
 import json, sys
 s = json.load(sys.stdin)["statuses"]
@@ -465,15 +589,15 @@ if set(s) - {"401", "429"} or s.get("401", 0) > 30 or s.get("429", 0) < 10:
     sys.exit("through Caddy, spoofed addresses were not one address: %s" % s)
 '
   # Control: straight to the core, from the private network, each claimed address counts on its own.
-  direct="$(docker run --rm --network "${p7}_core" lnbridge-fakephone:test --bridge http://bridge:8787 strangers --count 40)"
+  direct="$(docker run --rm --network "${p10}_core" lnbridge-fakephone:test --bridge http://bridge:8787 strangers --count 40)"
   printf '%s' "${direct}" | python3 -c '
 import json, sys
 s = json.load(sys.stdin)["statuses"]
 if s != {"401": 40}:
     sys.exit("control: straight to the core, the claimed addresses were limited: %s" % s)
 '
-  stack "${p7}" down -v --remove-orphans >/dev/null
-  echo "e2e (caddy): all 7 scenarios passed"
+  stack "${p10}" down -v --remove-orphans >/dev/null
+  echo "e2e (caddy): all 10 scenarios passed"
 else
-  echo "e2e: all 6 failure scenarios passed"
+  echo "e2e: all 9 failure scenarios passed"
 fi
