@@ -44,11 +44,11 @@ jobs:
           fi
 
   go:
-    name: Go
+    name: Go checks
     needs: tree
     if: needs.tree.outputs.has_go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,17 +94,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: go vet ./...
 
-      - name: Test with race detector
-        if: ${{ !cancelled() }}
-        run: go test -race ./...
-
       # The fake bank and the test-only switches exist only with the fakebank tag (never in a release
       # build), so the tagged build is vetted and tested on its own.
-      - name: Vet and test the test-only build
+      - name: Vet the test-only build
         if: ${{ !cancelled() }}
-        run: |
-          go vet -tags libsqlite3,fakebank ./...
-          go test -race -tags libsqlite3,fakebank ./...
+        run: go vet -tags libsqlite3,fakebank ./...
 
       - name: Audit the logs for callback states, codes and secrets
         if: ${{ !cancelled() }}
@@ -119,6 +113,69 @@ jobs:
       - name: Scan for known vulnerabilities
         if: ${{ !cancelled() }}
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
+
+  # The race tests run in parallel jobs, so the run takes as long as its slowest share rather than
+  # their sum. The test-only build's two slowest packages each take about five minutes and get a job
+  # of their own; its third share is every other package, so a new package is never left out.
+  go-test:
+    name: Go tests (${{ matrix.name }})
+    needs: tree
+    if: needs.tree.outputs.has_go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: plain
+            tags: ""
+            packages: ./...
+            exclude: ""
+          - name: test-only build, vault
+            tags: libsqlite3,fakebank
+            packages: ./internal/vault
+            exclude: ""
+          - name: test-only build, crash harness
+            tags: libsqlite3,fakebank
+            packages: ./internal/cmd/crashcheck
+            exclude: ""
+          - name: test-only build, the rest
+            tags: libsqlite3,fakebank
+            packages: ./...
+            exclude: ./internal/vault ./internal/cmd/crashcheck
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      # Bridge links a pinned SQLCipher built from source. The sysroot is cached by the pins and the
+      # build script, so it is rebuilt only when either changes.
+      - name: Restore the SQLCipher sysroot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/sqlcipher
+          key: sqlcipher-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/sqlcipher-pins.env', 'scripts/build-sqlcipher.sh') }}
+
+      - name: Build the SQLCipher sysroot
+        run: scripts/build-sqlcipher.sh
+
+      - name: Export the SQLCipher build environment
+        shell: bash
+        run: scripts/sqlcipher-env.sh | sed 's/^export //; s/'"'"'//g' >> "$GITHUB_ENV"
+
+      - name: Test with race detector
+        shell: bash
+        env:
+          TAGS: ${{ matrix.tags }}
+          PACKAGES: ${{ matrix.packages }}
+          EXCLUDE: ${{ matrix.exclude }}
+        run: scripts/ci-test-share.sh
 
   ingress:
     name: Ingress
