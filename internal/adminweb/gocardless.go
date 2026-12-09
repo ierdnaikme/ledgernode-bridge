@@ -73,7 +73,7 @@ func (s *Server) gcPage(w http.ResponseWriter, r *http.Request, notice, problem 
 		problem = s.vaultTrouble(r, err)
 	}
 	p.Page, p.Notice, p.Error = d, notice, problem
-	renderPage(w, http.StatusOK, "page-gc", p)
+	s.renderPage(w, http.StatusOK, "page-gc", p)
 }
 
 func (s *Server) gcGet(w http.ResponseWriter, r *http.Request) { s.gcPage(w, r, "", "") }
@@ -106,7 +106,7 @@ func (s *Server) gcCheckPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) gcDestroyGet(w http.ResponseWriter, r *http.Request) {
-	renderPage(w, http.StatusOK, "page-gc-destroy", page(r, "gc", "Delete the GoCardless secrets", nil))
+	s.renderPage(w, http.StatusOK, "page-gc-destroy", page(r, "gc", "Delete the GoCardless secrets", nil))
 }
 
 // gcDestroyPost deletes the stored secrets. Connections through GoCardless stay, and fail until new

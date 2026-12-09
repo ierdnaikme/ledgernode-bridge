@@ -37,7 +37,7 @@ func (s *Server) statusPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.logf("status page: %v", err)
 		p.Error = "Bridge couldn't read its status. Its log says why."
-		renderPage(w, http.StatusOK, "page-status", p)
+		s.renderPage(w, http.StatusOK, "page-status", p)
 		return
 	}
 	now := s.now()
@@ -66,7 +66,7 @@ func (s *Server) statusPage(w http.ResponseWriter, r *http.Request) {
 		d.Phone = "none"
 	}
 	p.Page = d
-	renderPage(w, http.StatusOK, "page-status", p)
+	s.renderPage(w, http.StatusOK, "page-status", p)
 }
 
 // ago says when a time was, in words, with the UTC time beside it.

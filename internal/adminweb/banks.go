@@ -135,7 +135,7 @@ func (s *Server) banksConnectGet(w http.ResponseWriter, r *http.Request) {
 		p.Error = s.bankTrouble(r, d.Provider, err)
 	}
 	p.Page = d
-	renderPage(w, http.StatusOK, "page-banks-connect", p)
+	s.renderPage(w, http.StatusOK, "page-banks-connect", p)
 }
 
 // started is a provider-neutral authorization start.
@@ -172,7 +172,7 @@ func (s *Server) banksConnectPost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		p := page(r, "banks", "Connect a bank", d)
 		p.Error = s.bankTrouble(r, d.Provider, err)
-		renderPage(w, http.StatusOK, "page-banks-connect", p)
+		s.renderPage(w, http.StatusOK, "page-banks-connect", p)
 		return
 	}
 	s.links.hold(st.Digest, sess, d.Provider, st.ExpiresAt)
@@ -181,7 +181,7 @@ func (s *Server) banksConnectPost(w http.ResponseWriter, r *http.Request) {
 	// stops a redirect after a form in some browsers.
 	p := page(r, "banks", "Continue at your bank", continueData{ProviderName: d.ProviderName, BankName: st.BankName,
 		Renewal: st.Renewal, URL: st.URL, ExpiresAt: stamp(st.ExpiresAt), PhoneHost: s.banks.PhoneHost})
-	renderPage(w, http.StatusOK, "page-banks-continue", p)
+	s.renderPage(w, http.StatusOK, "page-banks-continue", p)
 }
 
 // bankTrouble says what went wrong with a provider, without its answer's text.
@@ -277,7 +277,7 @@ func (s *Server) banksPage(w http.ResponseWriter, r *http.Request, status int, n
 		problem = s.vaultTrouble(r, err)
 	}
 	p.Page, p.Notice, p.Error = d, notice, problem
-	renderPage(w, status, "page-banks", p)
+	s.renderPage(w, status, "page-banks", p)
 }
 
 // providerOf maps a stored provider name to the callback's.
@@ -325,7 +325,7 @@ func (s *Server) banksDisconnectGet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/banks", http.StatusSeeOther)
 		return
 	}
-	renderPage(w, http.StatusOK, "page-banks-disconnect", page(r, "banks", "Disconnect "+conn.BankName,
+	s.renderPage(w, http.StatusOK, "page-banks-disconnect", page(r, "banks", "Disconnect "+conn.BankName,
 		connView{ID: conn.ID, BankName: conn.BankName, ProviderName: providerName(providerOf(conn.Provider))}))
 }
 
@@ -366,7 +366,7 @@ func (s *Server) banksDisconnectPost(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, banking.ErrRevocationUnconfirmed):
 		p := page(r, "banks", "Disconnect "+name, connView{ID: id, BankName: name, ProviderName: provider})
 		p.Error = provider + " didn't confirm that " + name + "'s consent is revoked, so the connection stays. Try again later. If the bank can't revoke it, revoke the consent at the bank, then remove the connection from Bridge anyway."
-		renderPage(w, http.StatusOK, "page-banks-disconnect", p)
+		s.renderPage(w, http.StatusOK, "page-banks-disconnect", p)
 	case err != nil:
 		s.banksPage(w, r, http.StatusOK, "", s.bankTrouble(r, key, err))
 	case anyway:

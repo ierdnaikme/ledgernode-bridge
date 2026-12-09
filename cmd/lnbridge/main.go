@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 )
 
 // vaultCommands run in the vault process, through the control socket.
@@ -68,6 +69,6 @@ func commandNames() []string {
 }
 
 func usage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "usage: lnbridge serve | lnbridge <command>, run as docker exec -it bridge lnbridge <command>")
+	_, _ = fmt.Fprintln(w, "usage: lnbridge serve | lnbridge <command>, run as docker exec -it "+front.NameFrom(os.Getenv)+" lnbridge <command>")
 	_, _ = fmt.Fprintln(w, "commands: "+strings.Join(commandNames(), " "))
 }

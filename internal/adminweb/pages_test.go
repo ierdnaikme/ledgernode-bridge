@@ -219,3 +219,19 @@ func TestStyleSheetIsServedWithoutASession(t *testing.T) {
 		t.Fatal("the sign-in page doesn't link the style sheet")
 	}
 }
+
+// The terminal hints name the installation's own container, so a second installation on the host
+// never sends its owner to the first one's.
+func TestHintsNameTheContainer(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{"": "bridge", "bridge-two": "bridge-two"} {
+		s := &Server{settings: front.Settings{Name: name}}
+		for tmpl, command := range map[string]string{"pair-help": "pair", "gc-add": "gocardless"} {
+			w := httptest.NewRecorder()
+			s.renderPage(w, http.StatusOK, tmpl, pageData{})
+			if hint := "docker exec -it " + want + " lnbridge " + command; !strings.Contains(w.Body.String(), hint) {
+				t.Errorf("%s with name %q: no %q in %q", tmpl, name, hint, w.Body.String())
+			}
+		}
+	}
+}

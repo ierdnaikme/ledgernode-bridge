@@ -32,6 +32,7 @@ type pageData struct {
 	CSRFToken string
 	Error     string
 	Notice    string
+	Container string // the core's container, for the `docker exec -it <name> lnbridge …` hints
 
 	IdleMinutes  int
 	TotalMinutes int
@@ -71,7 +72,8 @@ func page(r *http.Request, nav, title string, data any) pageData {
 func minutes(d time.Duration) int { return int(d / time.Minute) }
 
 // renderPage writes a signed-in page: the template named "page-<nav>" or name, inside the shell.
-func renderPage(w http.ResponseWriter, status int, name string, p pageData) {
+func (s *Server) renderPage(w http.ResponseWriter, status int, name string, p pageData) {
+	p.Container = s.settings.Container()
 	render(w, status, name, p)
 }
 
@@ -139,6 +141,6 @@ func (s *Server) registerPages() {
 
 func emptyPage(sec section) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, http.StatusOK, "page-empty", page(r, sec.Nav, sec.Title, nil))
+		render(w, http.StatusOK, "page-empty", page(r, sec.Nav, sec.Title, nil))
 	}
 }

@@ -5,7 +5,9 @@
 
 ## 1. Containers
 
-One core container, `bridge`, and one ingress container chosen with `COMPOSE_PROFILES` in `.env`:
+One core container, `bridge`, and one ingress container chosen with `COMPOSE_PROFILES` in `.env`. A second
+installation on the same host sets `LNB_NAME` (section 2), which replaces `bridge` in the containers' names, the
+Tailscale node's name and the project's name, `ledgernode-bridge`, whose name prefixes the volumes:
 
 | Profile | Ingress | Phone needs | Admin page at | Host ports |
 |---|---|---|---|---|
@@ -32,6 +34,7 @@ memory limit and memory-plus-swap limit are equal. Images are pinned by digest a
 | Variable | Example | Meaning |
 |---|---|---|
 | `COMPOSE_PROFILES` | `cloudflare` | the ingress |
+| `LNB_NAME` | `bridge-two` | optional, `bridge` when unset: a DNS label naming the core's container, each ingress container after it (`bridge-two-tailscale`), the Tailscale node and the project. Bridge refuses to start on any other value and names its container in its command hints. Only for a second installation on the host: a new name starts from new volumes |
 | `LNB_PROFILE` | `cloudflare` | the same, for Bridge: it decides which client-address header is read |
 | `LNB_PHONE_HOST` | `bridge.example.com` | the phone API's name, without a port: the origin in the pairing QR. The phone API is always on 443 |
 | `LNB_ADMIN_HOST` | `bridge-admin.example.com` | the admin page's name, with `:8443` in `tailscale` |
@@ -76,7 +79,8 @@ would forget when it exits.
 
 ## 4. Terminal commands
 
-Run as `docker exec -it bridge lnbridge <command>` (`backup` without `-it`). They talk to the running container through
+Run as `docker exec -it bridge lnbridge <command>` (`backup` without `-it`), with `LNB_NAME` in place of `bridge`
+when it is set. They talk to the running container through
 a control socket in a tmpfs inside it, readable only by the container's user. A command that asks for the passphrase
 asks every time, without echo, also while an admin session is open.
 

@@ -60,7 +60,7 @@ func (s *Server) phoneGet(w http.ResponseWriter, r *http.Request) {
 	p := page(r, "phone", "Phone", nil)
 	d, trouble := s.phoneData(r)
 	p.Page, p.Error = d, trouble
-	renderPage(w, http.StatusOK, "page-phone", p)
+	s.renderPage(w, http.StatusOK, "page-phone", p)
 }
 
 // phoneRevokeGet asks for a confirmation. The page runs no script, so the confirmation is a page.
@@ -72,7 +72,7 @@ func (s *Server) phoneRevokeGet(w http.ResponseWriter, r *http.Request) {
 	}
 	p := page(r, "phone", "Revoke the phone", d)
 	p.Error = trouble
-	renderPage(w, http.StatusOK, "page-phone-revoke", p)
+	s.renderPage(w, http.StatusOK, "page-phone-revoke", p)
 }
 
 // phoneRevokePost revokes the pairing as spec/storage.md, section 4, says: the marker first, which
@@ -87,14 +87,14 @@ func (s *Server) phoneRevokePost(w http.ResponseWriter, r *http.Request) {
 		}
 		d, _ := s.phoneData(r)
 		p.Page, p.Error = d, "The pairing changed since that page was shown. Nothing was revoked."
-		renderPage(w, http.StatusConflict, "page-phone", p)
+		s.renderPage(w, http.StatusConflict, "page-phone", p)
 		return
 	}
 	if _, err := markers.RevokePhone(s.root); err != nil {
 		s.logf("revoke: %v", err)
 		d, _ := s.phoneData(r)
 		p.Page, p.Error = d, "Bridge couldn't write the revoke marker, so the phone is still in. A full disk is the usual cause: make room, or stop the container."
-		renderPage(w, http.StatusInternalServerError, "page-phone", p)
+		s.renderPage(w, http.StatusInternalServerError, "page-phone", p)
 		return
 	}
 	var owed error
@@ -119,5 +119,5 @@ func (s *Server) phoneRevokePost(w http.ResponseWriter, r *http.Request) {
 	if p.Error == "" {
 		p.Error = trouble
 	}
-	renderPage(w, http.StatusOK, "page-phone", p)
+	s.renderPage(w, http.StatusOK, "page-phone", p)
 }

@@ -57,6 +57,7 @@ func TestCheckHostAccepts(t *testing.T) {
 		"release with loopback": caddyEnv + "COMPOSE_FILE=compose.release.yaml:compose.loopback.yaml\n",
 		"quoted":                strings.ReplaceAll(caddyEnv, "=bridge.example.com", `="bridge.example.com"`),
 		"a comment":             caddyEnv + "# LNB_PROFILE=tailscale\n",
+		"a second installation": strings.ReplaceAll(tailscaleEnv, "bridge.example", "bridge-two.example") + "LNB_NAME=bridge-two\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -105,6 +106,8 @@ func TestCheckHostRefuses(t *testing.T) {
 		"release loopback, tailscale": {tailscaleEnv + "COMPOSE_FILE=compose.release.yaml:compose.loopback.yaml\n", "the SSH-tunnel port is for caddy and cloudflare"},
 		"loopback in .env":            {caddyEnv + "LNB_ADMIN_LOOPBACK=1\n", "remove LNB_ADMIN_LOOPBACK"},
 		"sandbox neither 0 nor 1":     {caddyEnv + "LNB_GOCARDLESS_SANDBOX=yes\n", "LNB_GOCARDLESS_SANDBOX must be 0 or 1"},
+		"a name in capitals":          {caddyEnv + "LNB_NAME=Bridge-Two\n", "LNB_NAME must be lowercase"},
+		"a name with a dot":           {caddyEnv + "LNB_NAME=bridge.two\n", "LNB_NAME must be lowercase"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

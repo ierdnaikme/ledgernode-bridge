@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/control"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/front"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/pairing"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/unlock"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/providers"
@@ -35,6 +36,8 @@ type Env struct {
 	// Pairing is the window `pair` opens; PhoneHost is the phone API's name the QR carries.
 	Pairing   *pairing.Window
 	PhoneHost string
+	// Container is the core's container name, for the hints commands print.
+	Container string
 	// Providers configures the bank providers' services, for `gocardless`.
 	Providers providers.Config
 	Now       func() time.Time
@@ -45,6 +48,13 @@ func (e Env) now() time.Time {
 		return e.Now()
 	}
 	return time.Now()
+}
+
+func (e Env) container() string {
+	if e.Container == "" {
+		return front.DefaultName
+	}
+	return e.Container
 }
 
 // Setup is `lnbridge setup`: it creates the vault, only while there is none. It shows a generated
@@ -93,8 +103,8 @@ func Setup(env Env) control.Command {
 		if err != nil {
 			return fail(s, "setup", err)
 		}
-		_ = s.Print("The vault is created. Sign in on the admin page with your passphrase, and pair your\n" +
-			"phone with: docker exec -it bridge lnbridge pair\n")
+		_ = s.Print("The vault is created. Sign in on the admin page with your passphrase, and pair your\n"+
+			"phone with: docker exec -it %s lnbridge pair\n", env.container())
 		return statusOK
 	}
 }

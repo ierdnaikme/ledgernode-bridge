@@ -59,7 +59,7 @@ func vaultMain(stderr io.Writer) int {
 	window := pairing.NewWindow(life, s, nil)
 	s.Handle(pairing.KindComplete, window.Handle)
 	env := commands.Env{Root: dataRoot(), Life: life, Pairing: window, PhoneHost: settings.PhoneHost,
-		Providers: providerConfig(settings)}
+		Container: front.NameFrom(os.Getenv), Providers: providerConfig(settings)}
 	s.Handle(control.KindCommand, control.Handler(life, commandsOf(env), logger))
 	challenges := vaultproc.NewChallenges(dataRoot(), life, logger)
 	s.Handle(vaultproc.KindChallenge, challenges.Handle)

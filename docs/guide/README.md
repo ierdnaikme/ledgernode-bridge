@@ -14,6 +14,8 @@ and what it doesn't, is in [the threat boundary](../../spec/threat-boundary.md);
 3. [First run](first-run.md): set up the vault, sign in, make the Enable Banking key, connect a bank, pair your
    phone.
 
+For another person's banks and phone on the same host, see [A second installation](second-installation.md).
+
 ## Day to day
 
 - [Every sync](every-sync.md): what happens when your phone syncs, and what you never need to do.
@@ -32,5 +34,5 @@ and what it doesn't, is in [the threat boundary](../../spec/threat-boundary.md);
 ## Commands
 
 Every command runs in a terminal on the host, as `docker exec -it bridge lnbridge <command>` (`backup` and
-`status` without `-it`). The image has no shell, so a container console, such as Unraid's, can't run them: use the
+`status` without `-it`). A [second installation](second-installation.md) uses its own name in place of `bridge`. The image has no shell, so a container console, such as Unraid's, can't run them: use the
 host's terminal or SSH.

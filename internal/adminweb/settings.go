@@ -184,7 +184,7 @@ func (s *Server) settingsGet(w http.ResponseWriter, r *http.Request) {
 		p.Error = s.vaultTrouble(r, err)
 	}
 	p.Page = settingsPageData(a)
-	renderPage(w, http.StatusOK, "page-settings", p)
+	s.renderPage(w, http.StatusOK, "page-settings", p)
 }
 
 func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request) {
@@ -197,13 +197,13 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request) {
 	if errIdle != nil || errTotal != nil || errHistory != nil {
 		p.Error = "Type the minutes and days as whole numbers."
 		p.Page = settingsPageData(a)
-		renderPage(w, http.StatusBadRequest, "page-settings", p)
+		s.renderPage(w, http.StatusBadRequest, "page-settings", p)
 		return
 	}
 	if msg := a.check(); msg != "" {
 		p.Error = msg
 		p.Page = settingsPageData(a)
-		renderPage(w, http.StatusBadRequest, "page-settings", p)
+		s.renderPage(w, http.StatusBadRequest, "page-settings", p)
 		return
 	}
 	err := s.withVault(r.Context(), SessionFrom(r.Context()), func(ctx context.Context, v *vault.Session) error {
@@ -212,12 +212,12 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		p.Error = s.vaultTrouble(r, err)
 		if errors.Is(err, errSessionEnded) {
-			renderPage(w, http.StatusUnauthorized, "page-settings", p)
+			s.renderPage(w, http.StatusUnauthorized, "page-settings", p)
 			return
 		}
 	} else {
 		p.Notice = "Saved. The new session lengths apply from your next sign-in."
 	}
 	p.Page = settingsPageData(a)
-	renderPage(w, http.StatusOK, "page-settings", p)
+	s.renderPage(w, http.StatusOK, "page-settings", p)
 }

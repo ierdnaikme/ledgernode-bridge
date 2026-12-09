@@ -55,7 +55,7 @@ func (s *Server) ebPage(w http.ResponseWriter, r *http.Request, status int, noti
 	}
 	d.Check, d.Typed = check, typed
 	p.Page, p.Notice, p.Error = d, notice, problem
-	renderPage(w, status, "page-eb", p)
+	s.renderPage(w, status, "page-eb", p)
 }
 
 func (s *Server) ebGet(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +82,7 @@ func (s *Server) ebKeyPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ebReplaceGet(w http.ResponseWriter, r *http.Request) {
-	renderPage(w, http.StatusOK, "page-eb-replace", page(r, "eb", "Replace the Enable Banking key", nil))
+	s.renderPage(w, http.StatusOK, "page-eb-replace", page(r, "eb", "Replace the Enable Banking key", nil))
 }
 
 // ebAppPost stores the application id once Enable Banking accepts it with the key.

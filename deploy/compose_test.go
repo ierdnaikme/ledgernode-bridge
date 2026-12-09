@@ -48,6 +48,11 @@ func service(c tree, name string) tree {
 	return mapping(mapping(c["services"])[name])
 }
 
+// instance is how the compose files write the installation's name: LNB_NAME, bridge when unset. It
+// names the core's container, each ingress's container after it, the Tailscale node and the project,
+// so a second installation on the host shares nothing with the first.
+const instance = "${LNB_NAME:-bridge}"
+
 // files are the two compose files an owner runs: compose.yaml builds the core from this checkout,
 // compose.release.yaml runs the published image. Every rule holds for both.
 var files = []string{"compose.yaml", "compose.release.yaml"}
@@ -93,8 +98,14 @@ func coreRules(c tree, file string) []string {
 		fail("the core has a profile, so it would not always run")
 	}
 	bad = append(bad, imageRules(s, file)...)
-	if s["container_name"] != "bridge" {
-		fail("the terminal commands run as `docker exec -it bridge …`")
+	if c["name"] != "ledgernode-"+instance {
+		fail("the project is ledgernode-%s, so a second installation gets its own volumes and network", instance)
+	}
+	if s["container_name"] != instance {
+		fail("the core's container is named %s, so the commands run as `docker exec -it bridge …` by default", instance)
+	}
+	if mapping(s["environment"])["LNB_NAME"] != instance {
+		fail("the core reads LNB_NAME, so its hints name its own container")
 	}
 	if s["user"] != "65532:65532" {
 		fail("the core runs as user 65532")
@@ -145,7 +156,7 @@ func coreRules(c tree, file string) []string {
 		names = append(names, k)
 	}
 	slices.Sort(names)
-	if want := []string{"LNB_ACCESS_CONFIRMED", "LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_GOCARDLESS_SANDBOX", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
+	if want := []string{"LNB_ACCESS_CONFIRMED", "LNB_ADMIN_HOST", "LNB_ADMIN_LOOPBACK", "LNB_GOCARDLESS_SANDBOX", "LNB_NAME", "LNB_PHONE_HOST", "LNB_PROFILE"}; !slices.Equal(names, want) {
 		fail("the core's environment must be exactly %v, not %v", want, names)
 	}
 	if env["LNB_ADMIN_LOOPBACK"] != "0" {
@@ -195,6 +206,9 @@ func TestCoreServiceRefuses(t *testing.T) {
 		"an executable /tmp":      func(c tree) { service(c, "bridge")["tmpfs"] = []any{"/tmp:size=16m"} },
 		"core dumps":              func(c tree) { delete(service(c, "bridge"), "ulimits") },
 		"an image pulled by name": func(c tree) { delete(service(c, "bridge"), "pull_policy") },
+		"a fixed container name":  func(c tree) { service(c, "bridge")["container_name"] = "bridge" },
+		"a fixed project name":    func(c tree) { c["name"] = "ledgernode-bridge" },
+		"no name for the hints":   func(c tree) { delete(mapping(service(c, "bridge")["environment"]), "LNB_NAME") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -380,6 +394,9 @@ func ingressRules(c tree, profile string) []string {
 	if _, ok := s["build"]; ok {
 		fail("%s must not be built here", name)
 	}
+	if want := instance + "-" + name; s["container_name"] != want {
+		fail("%s's container is named %s, after the core's", name, want)
+	}
 	if v := list(s["networks"]); !slices.Equal(v, []string{"core"}) {
 		fail("%s is on the private network only, not %v", name, v)
 	}
@@ -485,8 +502,8 @@ func tailscaleRules(c, serve tree) []string {
 	if v := list(s["volumes"]); !slices.Equal(v, []string{"tailscale-state:/var/lib/tailscale"}) {
 		fail("Tailscale mounts only its state volume, nothing from the host, not %v", v)
 	}
-	if env["TS_HOSTNAME"] != "bridge" {
-		fail("the node must be named bridge, so the phone name is bridge.<tailnet>.ts.net")
+	if env["TS_HOSTNAME"] != instance {
+		fail("the node is named %s, so the phone name is bridge.<tailnet>.ts.net by default", instance)
 	}
 	if env["TS_USERSPACE"] != "true" {
 		fail("Tailscale runs in userspace, without NET_ADMIN")
@@ -552,6 +569,10 @@ func TestTailscaleProfileRefuses(t *testing.T) {
 		"a host port":          func(c, _ tree) { service(c, "tailscale")["ports"] = []any{"443:443"} },
 		"an image by tag only": func(c, _ tree) { service(c, "tailscale")["image"] = "tailscale/tailscale:v1.104.2" },
 		"the hostname bridge":  func(c, _ tree) { service(c, "tailscale")["hostname"] = "bridge" },
+		"a fixed node name": func(c, _ tree) {
+			mapping(service(c, "tailscale")["environment"])["TS_HOSTNAME"] = "bridge"
+		},
+		"a fixed container name": func(c, _ tree) { service(c, "tailscale")["container_name"] = "bridge-tailscale" },
 		"an executable tmpfs": func(c, _ tree) {
 			service(c, "tailscale")["tmpfs"] = []any{"/tmp:size=16m,mode=1777", "/var/run/tailscale:rw,nosuid,nodev,noexec,size=16m,mode=0755"}
 		},

@@ -11,7 +11,6 @@ set -uo pipefail
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="${repository_root}/deploy/.env"
 config_only=false
-project="ledgernode-bridge"
 failures=0
 
 while (($# > 0)); do
@@ -88,6 +87,17 @@ admin="$(setting LNB_ADMIN_HOST)"
 compose_file="$(setting COMPOSE_FILE)"
 access="$(setting LNB_ACCESS_CONFIRMED)"
 gc_sandbox="$(setting LNB_GOCARDLESS_SANDBOX)"
+name="$(setting LNB_NAME)"
+
+# LNB_NAME names the containers and the project, as the compose files do; unset, it is bridge.
+if [[ -z "${name}" ]]; then
+  name=bridge
+elif [[ "${name}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+  pass "LNB_NAME is ${name}"
+else
+  fail "LNB_NAME must be lowercase letters, digits and inner hyphens, at most 63"
+fi
+project="ledgernode-${name}"
 
 case "${profile}" in
   caddy | cloudflare | tailscale) pass "LNB_PROFILE is ${profile}" ;;
@@ -118,7 +128,7 @@ case "${profile}" in
     if [[ "${phone}" == *.ts.net ]]; then
       pass "the phone name is a tailnet name"
     else
-      fail "with tailscale, LNB_PHONE_HOST is the node's tailnet name, bridge.<tailnet>.ts.net"
+      fail "with tailscale, LNB_PHONE_HOST is the node's tailnet name, ${name}.<tailnet>.ts.net"
     fi
     if [[ "${admin}" == "${phone}:8443" ]]; then
       pass "the admin page is on port 8443 of the same name"
@@ -284,33 +294,33 @@ if [[ "${profile}" == tailscale && -z "${auth_key}" ]] &&
   fail "TS_AUTHKEY is empty and the node has never signed in: the first start needs it"
 fi
 
-state="$(docker inspect --format '{{.State.Status}}' bridge 2>/dev/null)"
+state="$(docker inspect --format '{{.State.Status}}' "${name}" 2>/dev/null)"
 if [[ -z "${state}" ]]; then
-  info "the bridge container doesn't exist yet: start Bridge, then run this again for the container checks"
+  info "the ${name} container doesn't exist yet: start Bridge, then run this again for the container checks"
 else
   if [[ "${state}" == running ]]; then
-    pass "the bridge container is running"
+    pass "the ${name} container is running"
   else
-    fail "the bridge container is ${state}"
+    fail "the ${name} container is ${state}"
   fi
-  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' bridge 2>/dev/null)"
+  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${name}" 2>/dev/null)"
   case "${health}" in
-    healthy) pass "the bridge container is healthy" ;;
-    starting) info "the bridge container is starting; run this again in a minute" ;;
-    *) fail "the bridge container's health check says ${health:-nothing}" ;;
+    healthy) pass "the ${name} container is healthy" ;;
+    starting) info "the ${name} container is starting; run this again in a minute" ;;
+    *) fail "the ${name} container's health check says ${health:-nothing}" ;;
   esac
-  read -r memory memory_swap <<<"$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' bridge)"
+  read -r memory memory_swap <<<"$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "${name}")"
   if ((memory > 0)) && [[ "${memory}" == "${memory_swap}" ]]; then
     pass "the memory limit equals the memory-plus-swap limit"
   else
-    fail "the bridge container's memory limit must equal its memory-plus-swap limit"
+    fail "the ${name} container's memory limit must equal its memory-plus-swap limit"
   fi
-  if [[ "$(docker inspect --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}}' bridge)" == "65532:65532 true" ]]; then
+  if [[ "$(docker inspect --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}}' "${name}")" == "65532:65532 true" ]]; then
     pass "the core runs as user 65532 on a read-only root"
   else
     fail "the core must run as user 65532 on a read-only root"
   fi
-  ports="$(docker port bridge 2>/dev/null)"
+  ports="$(docker port "${name}" 2>/dev/null)"
   if [[ "${compose_file}" == *loopback* ]]; then
     expected="8789/tcp -> 127.0.0.1:8788"
   else
@@ -321,14 +331,14 @@ else
   else
     fail "the core must publish ${expected:-no port}; recreate it with docker compose up -d in deploy/"
   fi
-  running_profile="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' bridge | sed -n 's/^LNB_PROFILE=//p')"
+  running_profile="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${name}" | sed -n 's/^LNB_PROFILE=//p')"
   if [[ "${running_profile}" == "${profile}" ]]; then
     pass "the running core uses the profile in .env"
   else
     fail "the running core uses ${running_profile:-no profile}, not ${profile}: run docker compose up -d in deploy/"
   fi
   for volume in data identity; do
-    mounted="$(docker inspect --format "{{range .Mounts}}{{if eq .Destination \"/${volume}\"}}{{.Type}} {{.Name}}{{end}}{{end}}" bridge)"
+    mounted="$(docker inspect --format "{{range .Mounts}}{{if eq .Destination \"/${volume}\"}}{{.Type}} {{.Name}}{{end}}{{end}}" "${name}")"
     if [[ "${mounted}" == "volume ${project}_${volume}" ]] && docker volume inspect "${project}_${volume}" >/dev/null 2>&1; then
       pass "volume ${project}_${volume} is on /${volume}"
     else
@@ -341,7 +351,7 @@ fi
 for other in caddy cloudflared tailscale; do
   wanted=false
   case "${profile}:${other}" in caddy:caddy | cloudflare:cloudflared | tailscale:tailscale) wanted=true ;; esac
-  other_state="$(docker inspect --format '{{.State.Status}}' "bridge-${other}" 2>/dev/null)"
+  other_state="$(docker inspect --format '{{.State.Status}}' "${name}-${other}" 2>/dev/null)"
   if [[ "${wanted}" == true ]]; then
     if [[ "${other_state}" == running ]]; then
       pass "the ${other} container is running"
@@ -349,7 +359,7 @@ for other in caddy cloudflared tailscale; do
       fail "the ${other} container is ${other_state:-missing}"
     fi
   elif [[ "${other_state}" == running ]]; then
-    fail "bridge-${other} still runs from another profile: stop it with docker rm -f bridge-${other}"
+    fail "${name}-${other} still runs from another profile: stop it with docker rm -f ${name}-${other}"
   fi
 done
 

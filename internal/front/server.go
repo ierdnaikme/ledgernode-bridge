@@ -177,7 +177,7 @@ func (f *Front) handAdmin(ctx context.Context, conn net.Conn, port Port) {
 		f.Traffic.Record(AdminPort)
 	}
 	if f.SetUp != nil && !f.SetUp() {
-		f.answerSelf(conn, port, http.HandlerFunc(setupPage))
+		f.answerSelf(conn, port, setupPage(f.Settings.Container()))
 		return
 	}
 	type filer interface {
@@ -248,16 +248,23 @@ func unavailablePage(w http.ResponseWriter, _ *http.Request) {
 }
 
 // setupPage is front's one fixed page on the admin ports before `lnbridge setup` (spec/operations.md,
-// section 3). It is the same for every request and says only how to set Bridge up.
-func setupPage(w http.ResponseWriter, _ *http.Request) {
-	SetHeaders(w.Header())
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusServiceUnavailable)
-	_, _ = w.Write([]byte(setupBody))
+// section 3). It is the same for every request and says only how to set Bridge up, in the container
+// named container.
+func setupPage(container string) http.Handler {
+	body := []byte(setupBody(container))
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		SetHeaders(w.Header())
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write(body)
+	})
 }
 
-const setupBody = "<!doctype html><title>Bridge</title><p>Bridge is not set up yet. On the machine that runs it, " +
-	"run <code>docker exec -it bridge lnbridge setup</code> in a terminal, then open this page again.</p>\n"
+// setupBody is the setup page. The name is checked when the settings are read, so it needs no escaping.
+func setupBody(container string) string {
+	return "<!doctype html><title>Bridge</title><p>Bridge is not set up yet. On the machine that runs it, " +
+		"run <code>docker exec -it " + container + " lnbridge setup</code> in a terminal, then open this page again.</p>\n"
+}
 
 // tooManyPage is front's own answer on an admin port when a limit is reached.
 func tooManyPage(wait time.Duration) http.Handler {

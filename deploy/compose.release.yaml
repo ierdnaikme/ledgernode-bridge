@@ -6,7 +6,11 @@
 # `docker compose -f compose.release.yaml up -d` here, or set COMPOSE_FILE=compose.release.yaml in
 # .env. Check the image first with scripts/verify-image.sh and the reference below. The guides in
 # docs/guide/ explain each setting.
-name: ledgernode-bridge
+
+# LNB_NAME names the containers, the Tailscale node and the project, whose name prefixes the volumes.
+# Unset, it is bridge. Set it only for a second installation on the same host: a new name starts
+# from new, empty volumes.
+name: ledgernode-${LNB_NAME:-bridge}
 
 # Tailscale Serve: https on 443 to the phone API and on 8443 to the admin page, Funnel off on both.
 # The tailscale service writes it into a tmpfs at start (see its entrypoint), so this file needs no
@@ -34,8 +38,9 @@ services:
   bridge:
     # Until the first release this is a placeholder that no registry holds, so nothing starts.
     image: ghcr.io/ierdnaikme/ledgernode-bridge:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
-    container_name: bridge
+    container_name: ${LNB_NAME:-bridge}
     environment:
+      LNB_NAME: ${LNB_NAME:-bridge}
       LNB_PROFILE: ${LNB_PROFILE:?set LNB_PROFILE in .env}
       LNB_PHONE_HOST: ${LNB_PHONE_HOST:?set LNB_PHONE_HOST in .env}
       LNB_ADMIN_HOST: ${LNB_ADMIN_HOST:?set LNB_ADMIN_HOST in .env}
@@ -89,13 +94,13 @@ services:
     image: tailscale/tailscale:v1.104.2@sha256:b11583ad2e93e4671128538c88cf11f460444a5d7e449311dd1933a400ab849d
     profiles:
       - tailscale
-    container_name: bridge-tailscale
+    container_name: ${LNB_NAME:-bridge}-tailscale
     environment:
       TS_ACCEPT_DNS: "false"
       TS_AUTHKEY: ${TS_AUTHKEY:-}
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
-      TS_HOSTNAME: bridge
+      TS_HOSTNAME: ${LNB_NAME:-bridge}
       TS_KUBE_SECRET: ""
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
       LNB_TAILSCALE_SERVE_CONFIG: *serve-config
@@ -152,7 +157,7 @@ services:
     image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     profiles:
       - cloudflare
-    container_name: bridge-cloudflared
+    container_name: ${LNB_NAME:-bridge}-cloudflared
     command:
       - tunnel
       - --no-autoupdate
@@ -184,7 +189,7 @@ services:
     image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     profiles:
       - caddy
-    container_name: bridge-caddy
+    container_name: ${LNB_NAME:-bridge}-caddy
     environment:
       LNB_PHONE_HOST: ${LNB_PHONE_HOST:?set LNB_PHONE_HOST in .env}
       LNB_ADMIN_HOST: ${LNB_ADMIN_HOST:?set LNB_ADMIN_HOST in .env}

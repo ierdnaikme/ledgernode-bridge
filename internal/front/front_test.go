@@ -116,10 +116,43 @@ func TestSettings(t *testing.T) {
 		"access yes":           with(good, EnvAccess, "yes"),
 		"gc sandbox yes":       with(good, EnvGCSandbox, "yes"),
 		"gc sandbox true":      with(good, EnvGCSandbox, "true"),
+		"name uppercase":       with(good, EnvName, "Bridge-two"),
+		"name leading hyphen":  with(good, EnvName, "-bridge"),
+		"name trailing hyphen": with(good, EnvName, "bridge-"),
+		"name with a dot":      with(good, EnvName, "bridge.two"),
+		"name underscore":      with(good, EnvName, "bridge_two"),
+		"name with a space":    with(good, EnvName, "bridge two"),
+		"name too long":        with(good, EnvName, strings.Repeat("b", 64)),
 	} {
 		if _, err := SettingsFrom(env(m)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// LNB_NAME names the core's container in every hint; unset, it is bridge.
+func TestName(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{EnvProfile: "caddy", EnvPhoneHost: "bridge.example.com", EnvAdminHost: "bridge-admin.example.com"}
+	s, err := SettingsFrom(env(base))
+	if err != nil || s.Name != "bridge" || s.Container() != "bridge" {
+		t.Fatalf("unset: %q, %q, %v", s.Name, s.Container(), err)
+	}
+	if (Settings{}).Container() != "bridge" {
+		t.Fatal("settings never read must name the default container")
+	}
+	base[EnvName] = "bridge-two"
+	s, err = SettingsFrom(env(base))
+	if err != nil || s.Container() != "bridge-two" {
+		t.Fatalf("set: %q, %v", s.Container(), err)
+	}
+	for value, want := range map[string]string{"": "bridge", "bridge-two": "bridge-two", "Bad Name": "bridge", strings.Repeat("b", 63): strings.Repeat("b", 63)} {
+		if got := NameFrom(env(map[string]string{EnvName: value})); got != want {
+			t.Errorf("NameFrom(%q) = %q, want %q", value, got, want)
+		}
+	}
+	if body := setupBody("bridge-two"); !strings.Contains(body, "<code>docker exec -it bridge-two lnbridge setup</code>") {
+		t.Errorf("the setup page names another container: %q", body)
 	}
 }
 

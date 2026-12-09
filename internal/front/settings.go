@@ -2,6 +2,7 @@ package front
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/pair"
@@ -32,6 +33,9 @@ const tailscaleAdminPort = ":8443"
 
 // Settings are the LNB_ variables (spec/operations.md, section 2).
 type Settings struct {
+	// Name is the installation's name: the core's container, the start of each ingress container's
+	// name and the Tailscale node. It is bridge unless a second installation on the host sets another.
+	Name          string
 	Profile       Profile
 	PhoneHost     string // the phone API's name, without a port
 	AdminHost     string // the admin page's name; with :8443 in tailscale
@@ -46,6 +50,30 @@ type Settings struct {
 	GoCardlessSandbox bool
 }
 
+// DefaultName is the installation's name when LNB_NAME is unset.
+const DefaultName = "bridge"
+
+// validName is a DNS label, which suits both a container's name and a Tailscale node's.
+var validName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// Container is the core's container name, for the `docker exec -it <name> lnbridge …` hints. Settings
+// that were never read give the default.
+func (s Settings) Container() string {
+	if s.Name == "" {
+		return DefaultName
+	}
+	return s.Name
+}
+
+// NameFrom is the installation's name for a hint printed without the settings, such as lnbridge's
+// usage: LNB_NAME if it is valid, otherwise the default.
+func NameFrom(getenv func(string) string) string {
+	if n := getenv(EnvName); validName.MatchString(n) {
+		return n
+	}
+	return DefaultName
+}
+
 // AccessUnconfirmed reports whether status must warn that nothing may guard the admin page.
 func (s Settings) AccessUnconfirmed() bool {
 	return s.Profile == Cloudflare && !s.AccessConfirmed
@@ -53,6 +81,7 @@ func (s Settings) AccessUnconfirmed() bool {
 
 // The variables' names.
 const (
+	EnvName          = "LNB_NAME"
 	EnvProfile       = "LNB_PROFILE"
 	EnvPhoneHost     = "LNB_PHONE_HOST"
 	EnvAdminHost     = "LNB_ADMIN_HOST"
@@ -64,9 +93,16 @@ const (
 // SettingsFrom reads and checks the settings. Front refuses to start on an invalid one.
 func SettingsFrom(getenv func(string) string) (Settings, error) {
 	s := Settings{
+		Name:      getenv(EnvName),
 		Profile:   Profile(getenv(EnvProfile)),
 		PhoneHost: getenv(EnvPhoneHost),
 		AdminHost: getenv(EnvAdminHost),
+	}
+	switch {
+	case s.Name == "":
+		s.Name = DefaultName
+	case !validName.MatchString(s.Name):
+		return Settings{}, fmt.Errorf("%s must be lowercase letters, digits and inner hyphens, at most 63, not %q", EnvName, s.Name)
 	}
 	switch s.Profile {
 	case Caddy, Cloudflare, Tailscale:

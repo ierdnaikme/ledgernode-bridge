@@ -1,5 +1,5 @@
 {{define "gc-add"}}<p>Add or replace the secrets from a terminal on the host:</p>
-<p><code>docker exec -it bridge lnbridge gocardless</code></p>
+<p><code>docker exec -it {{.Container}} lnbridge gocardless</code></p>
 <p class="hint">It asks for your passphrase, then the secret ID and the secret key. GoCardless checks them before Bridge keeps them. This page never takes them, so they never pass through the ingress. GoCardless takes no new customers: this is for an account you have already.</p>{{end}}
 
 {{define "page-gc"}}{{template "shell-open" .}}
@@ -21,9 +21,9 @@
   </div>
 </section>
 {{else}}
-<section class="card"><div class="card-body"><p><span class="pill warn">No secrets stored</span></p>{{template "gc-add"}}</div></section>
+<section class="card"><div class="card-body"><p><span class="pill warn">No secrets stored</span></p>{{template "gc-add" $}}</div></section>
 {{end}}
-{{if .Configured}}<section class="card"><div class="card-body">{{template "gc-add"}}</div></section>{{end}}
+{{if .Configured}}<section class="card"><div class="card-body">{{template "gc-add" $}}</div></section>{{end}}
 {{end}}
 {{template "shell-close" .}}{{end}}
 

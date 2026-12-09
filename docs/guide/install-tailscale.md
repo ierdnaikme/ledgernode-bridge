@@ -1,6 +1,6 @@
 # Install with Tailscale
 
-Tailscale Serve runs in its own container, joins your tailnet as a device named `bridge`, and answers on two ports:
+Tailscale Serve runs in its own container, joins your tailnet as a device named `bridge` (or the name in `LNB_NAME`), and answers on two ports:
 443 for the phone and 8443 for the admin page. Nothing is on the internet, and TLS ends in your own container.
 Your phone syncs only while the Tailscale app is connected.
 
