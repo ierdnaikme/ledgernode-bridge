@@ -1,6 +1,6 @@
 # HTTP API
 
-> **Status: version 1, draft for review, with [`vectors/sync-v1.json`](vectors/sync-v1.json) for the job vocabulary and
+> **Status: version 1, frozen, with [`vectors/sync-v1.json`](vectors/sync-v1.json) for the job vocabulary and
 > error codes.** [`conventions.md`](conventions.md) defines the encodings.
 
 Bridge listens on a private Docker network and publishes no host port; an ingress container (Caddy,

@@ -4,7 +4,8 @@ A self-hosted container that fetches your bank transactions and hands them to th
 app as encrypted files that only your paired iPhone can open.
 
 > **Status: pre-release.** You can build and install it from source with the guides in
-> [docs/guide](docs/guide/README.md). There is no released image yet, and the design can still change.
+> [docs/guide](docs/guide/README.md). There is no released image yet. The protocol is frozen at
+> [version 1](spec/README.md).
 
 ## What it does
 

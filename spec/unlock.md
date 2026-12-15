@@ -1,6 +1,6 @@
 # Unlock
 
-> **Status: version 1, draft for review, with [`vectors/unlock-v1.json`](vectors/unlock-v1.json) and
+> **Status: version 1, frozen, with [`vectors/unlock-v1.json`](vectors/unlock-v1.json) and
 > [`vectors/sync-v1.json`](vectors/sync-v1.json).** [`conventions.md`](conventions.md) defines the encodings.
 
 The vault opens in a vault process, and only for one of three secrets: the phone's device unlock credential,

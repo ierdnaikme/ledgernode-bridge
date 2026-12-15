@@ -1,6 +1,6 @@
 # Conventions
 
-> **Status: version 1, draft for review, with the vectors in [`vectors/`](vectors/).** Every other document in
+> **Status: version 1, frozen, with the vectors in [`vectors/`](vectors/).** Every other document in
 > this folder uses the rules below and does not repeat them.
 
 ## 1. Terms

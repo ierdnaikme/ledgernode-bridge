@@ -1,8 +1,7 @@
 # Protocol specification
 
-> **Status: version 1, draft for review, with its test vectors.** It is frozen once accepted. Nothing
-> implements it yet except the reference code in `internal/specvec`, which generates the vectors and runs
-> every check they publish.
+> **Status: version 1, frozen, with its test vectors.** Bridge implements it. The reference code in
+> `internal/specvec` generates the vectors and runs every check they publish.
 
 These documents bind Bridge and the LedgerNode iPhone app. They are normative: where code or a guide disagrees,
 the documents win, and a change to them needs a new version and new vectors.

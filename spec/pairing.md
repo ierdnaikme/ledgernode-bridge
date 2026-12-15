@@ -1,6 +1,6 @@
 # Pairing
 
-> **Status: `lnbridge-pair` version 1, draft for review, with [`vectors/pairing-v1.json`](vectors/pairing-v1.json).**
+> **Status: `lnbridge-pair` version 1, frozen, with [`vectors/pairing-v1.json`](vectors/pairing-v1.json).**
 > [`conventions.md`](conventions.md) defines the encodings, signed documents and error names used here.
 
 A phone pairs by scanning a QR that only a terminal on the Bridge host shows, and proves it saw the QR with

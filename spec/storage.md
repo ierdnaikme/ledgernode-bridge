@@ -1,6 +1,6 @@
 # Gate, generations and root rotation
 
-> **Status: version 1, draft for review.** This document binds Bridge alone: the phone never reads these files, so it has no
+> **Status: version 1, frozen.** This document binds Bridge alone: the phone never reads these files, so it has no
 > test vectors. Each file below carries a format version, and a new Bridge reads the one before it.
 
 ## 1. Volumes and files

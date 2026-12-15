@@ -1,6 +1,6 @@
 # Deliveries and acknowledgement
 
-> **Status: version 1, draft for review, with [`vectors/outbox-v1.json`](vectors/outbox-v1.json).**
+> **Status: version 1, frozen, with [`vectors/outbox-v1.json`](vectors/outbox-v1.json).**
 > [`conventions.md`](conventions.md) defines the encodings, signed documents and the phone's signatures.
 
 Bridge never hands transactions to the phone directly. It writes encrypted `.lnx` batches into an outbox, one

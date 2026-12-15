@@ -1,6 +1,6 @@
 # Threat boundary
 
-> **Status: version 1, draft for review.** This is the statement that the code, the guides and the app must not contradict. Product
+> **Status: version 1, frozen.** This is the statement that the code, the guides and the app must not contradict. Product
 > words may be shorter; they may not claim more.
 
 ## 1. What Bridge is for

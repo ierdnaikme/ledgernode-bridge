@@ -1,6 +1,6 @@
 # Operations
 
-> **Status: version 1, draft for review.** What an installation is made of, how it is configured, and the commands an owner runs.
+> **Status: version 1, frozen.** What an installation is made of, how it is configured, and the commands an owner runs.
 > The guides in `docs/guide/` explain the same for people; where they differ, this document wins.
 
 ## 1. Containers
