@@ -63,6 +63,8 @@ session or a terminal command; with one sync a day it is closed about 99.9% of t
   passphrase or recovery code, make a new backup and delete the old ones.
 - **A revoke on a full disk.** The marker is a new file, so it can fail. `revoke-phone` then says so loudly and the
   phone stays in until there is room or the container is stopped.
+- **A download already under way when you revoke the phone.** Bridge looks for the marker between the pieces of a
+  download, but a file already handed to the ingress may still arrive.
 - **The rule that only the phone starts a fetch** is a rule in the program, not in the keys. Whoever has the
   passphrase, or the phone's credential, can open the vault.
 
