@@ -1,0 +1,56 @@
+services:
+  bridge:
+    image: lnbridge:test
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        BUILD_TAGS: libsqlite3,fakebank
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    memswap_limit: 1g
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
+    environment:
+      LNB_PROFILE: caddy
+      LNB_PHONE_HOST: bridge.example.com
+      LNB_ADMIN_HOST: bridge-admin.example.com
+      LNB_TEST_ARGON2_KIB: "8192"
+      LNB_TEST_SCENARIO: ${LNB_TEST_SCENARIO:-small}
+      LNB_TEST_SLOW_FILE: ${LNB_TEST_SLOW_FILE:-}
+    volumes:
+      - data:/data
+      - identity:/identity
+    networks:
+      - test-net
+
+  fakephone:
+    image: lnbridge-fakephone:test
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.fakephone
+    profiles:
+      - tools
+    volumes:
+      - phone:/state
+    networks:
+      - test-net
+
+networks:
+  test-net:
+    internal: true
+
+volumes:
+  data:
+  identity:
+  phone:

@@ -3,12 +3,14 @@
 A self-hosted container that fetches your bank transactions and hands them to the LedgerNode iPhone
 app as encrypted files that only your paired iPhone can open.
 
-> **Status: early development.** There is nothing to install yet, and the design can still change.
+> **Status: pre-release.** You can build and install it from source with the guides in
+> [docs/guide](docs/guide/README.md). There is no released image yet. The protocol is frozen at
+> [version 1](spec/README.md).
 
-## What it is being built to do
+## What it does
 
 - **You run it.** Bridge is one container on your own server or NAS, with your own Enable Banking
-  application. GoCardless Bank Account Data is planned for people who already have its secrets.
+  application, or GoCardless Bank Account Data secrets you already have.
 - **Your iPhone starts every fetch.** Each sync needs Face ID. There is no background schedule.
 - **Data is encrypted at rest.** Storage opens for a sync or an administration task, then closes.
 - **Files are for one phone.** Each file is encrypted for your paired iPhone and signed by your

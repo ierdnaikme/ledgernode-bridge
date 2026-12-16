@@ -44,9 +44,14 @@ hits="$(grep_tracked '' "$secrets" . "$self")"
 hits="$(grep_tracked '' '/Users/[A-Za-z]|\.tail[0-9a-f]{4,8}\.ts\.net' . "$self")"
 [ -z "$hits" ] || fail "personal paths or tailnet names" "$hits"
 
-# 4. References to the ignored plans: their file names and numbering (such as D3 or G14).
-hits="$(grep_tracked '-w' '[DGQR][0-9]{1,2}|design-summary|ready-for-agent' '*.md')"
+# 4. References to the ignored plans: their file names and numbering (decisions such as D3, B2 or I5,
+# milestones such as M14, steps such as S3). Only in prose: in code, B64 or an SVG path's M8 is not one.
+hits="$(grep_tracked '-w' '[DGQRIBMS][0-9]{1,2}|design-summary|ready-for-agent' '*.md')"
 [ -z "$hits" ] || fail "references to internal plans" "$hits"
+
+# 5. The ignored notes by path or by phase, in any file. AGENTS.md names the directory on purpose.
+hits="$(grep_tracked '-i' 'phase-[1-5]|docs/internal/' . "$self" ':!AGENTS.md')"
+[ -z "$hits" ] || fail "references to internal notes" "$hits"
 
 [ "$failed" -eq 0 ] || exit 1
 echo "check-public-tree: ok"

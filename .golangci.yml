@@ -2,6 +2,10 @@ version: "2"
 
 run:
   timeout: 5m
+  # Lint the test-only build, which holds every file of the release build but one-line stubs.
+  build-tags:
+    - libsqlite3
+    - fakebank
   tests: true
   modules-download-mode: readonly
 
@@ -9,10 +13,44 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - errorlint
     - gosec
     - misspell
     - noctx
+  settings:
+    depguard:
+      rules:
+        # Test helpers stay out of the binary: spec vectors (the vector generator excepted) and the
+        # throwaway test database.
+        test-helpers:
+          files:
+            - "!$test"
+            - "!**/internal/cmd/vectorgen/**"
+            - "!**/internal/cmd/fakephone/**"
+            - "!**/internal/phonetest/**"
+          deny:
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/specvec
+              desc: spec vectors are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/state/statetest
+              desc: production code opens the database through the vault
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/ptytest
+              desc: pseudo-terminals are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/gatetest
+              desc: installations on disk are for tests only
+            - pkg: github.com/ierdnaikme/ledgernode-bridge/internal/phonetest
+              desc: the fake phone is for tests only
+  exclusions:
+    rules:
+      # The download tests read responses from raw connections that each test closes itself.
+      - path: internal/front/outbox_test.go
+        linters:
+          - bodyclose
+      # The crash harness and fake phone work only on paths their own flags name.
+      - path: internal/cmd/(crashcheck|fakephone)/
+        linters:
+          - gosec
+        text: "G703|G704"
 
 formatters:
   enable:

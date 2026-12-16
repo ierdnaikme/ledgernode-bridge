@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+.env
+**/.env
+**/.env.*
+data
+identity
+third_party
+**/*.pem
+**/*.key
+docs
+*.out
+coverage.*

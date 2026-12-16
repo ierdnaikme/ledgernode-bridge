@@ -1,0 +1,18 @@
+# Test only, on top of compose.yaml, for scripts/owner-run.sh: the test build with the fake bank,
+# under a project and container names of its own, so an owner's run never touches a real
+# installation on the same host.
+services:
+  bridge:
+    image: lnbridge:test
+    build:
+      args:
+        BUILD_TAGS: libsqlite3,fakebank
+    container_name: !reset null
+    environment:
+      LNB_TEST_SCENARIO: small
+  tailscale:
+    container_name: !reset null
+  cloudflared:
+    container_name: !reset null
+  caddy:
+    container_name: !reset null

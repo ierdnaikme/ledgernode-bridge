@@ -1,0 +1,42 @@
+{{define "gc-add"}}<p>Add or replace the secrets from a terminal on the host:</p>
+<p><code>docker exec -it {{.Container}} lnbridge gocardless</code></p>
+<p class="hint">It asks for your passphrase, then the secret ID and the secret key. GoCardless checks them before Bridge keeps them. This page never takes them, so they never pass through the ingress. GoCardless takes no new customers: this is for an account you have already.</p>{{end}}
+
+{{define "page-gc"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if .Configured}}
+<section class="card">
+  <div class="card-body">
+    <dl class="kv">
+      <dt>State</dt><dd><span class="pill ok">Secrets stored</span></dd>
+      <dt>Secret ID</dt><dd class="mono">{{.SecretID}}</dd>
+      <dt>Added</dt><dd>{{.InstalledAt}}</dd>
+      <dt>Last check</dt><dd>{{if .CheckedAt}}{{.CheckedAt}}: {{if .CheckedOK}}accepted{{else}}<span class="pill neg">refused</span>{{end}}{{else}}not checked from this page yet{{end}}</dd>
+    </dl>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/gc/check"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button class="secondary" type="submit">Check with GoCardless</button></form>
+    <a class="btn quiet-danger" href="/ui/gc/destroy">Delete the secrets…</a>
+  </div>
+</section>
+{{else}}
+<section class="card"><div class="card-body"><p><span class="pill warn">No secrets stored</span></p>{{template "gc-add" $}}</div></section>
+{{end}}
+{{if .Configured}}<section class="card"><div class="card-body">{{template "gc-add" $}}</div></section>{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}
+
+{{define "page-gc-destroy"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+<section class="card danger-zone">
+  <div class="card-body">
+    <p>Bridge deletes the GoCardless secrets from the vault. Banks connected through GoCardless stay listed, and can't be fetched until you add secrets again with <code>lnbridge gocardless</code>.</p>
+    <p>To stop them working at GoCardless too, delete the secret in GoCardless's own pages.</p>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/gc/destroy"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button class="danger" type="submit">Delete the secrets</button></form>
+    <a class="btn plain" href="/ui/gc">Cancel</a>
+  </div>
+</section>
+{{template "shell-close" .}}{{end}}

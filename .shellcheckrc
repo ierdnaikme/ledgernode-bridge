@@ -1,0 +1,3 @@
+# Follow files named by `source` and `# shellcheck source=` directives, so sourced settings are checked
+# too rather than reported as not followed.
+external-sources=true

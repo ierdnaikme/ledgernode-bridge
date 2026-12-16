@@ -15,3 +15,36 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The Dockerfiles' base images, pinned by digest.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: monthly
+    groups:
+      test-images:
+        patterns: ["*"]
+
+  # The ingress images in deploy/compose.yaml and deploy/compose.release.yaml, pinned by digest. The
+  # group updates both files in one pull request, which deploy/compose_test.go requires. Bridge's own
+  # image is pinned by hand after each release, once scripts/verify-image.sh has passed.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: monthly
+    # The test overlays' images are built locally and exist in no registry.
+    ignore:
+      - dependency-name: ghcr.io/ierdnaikme/ledgernode-bridge
+      - dependency-name: lnbridge
+      - dependency-name: lnbridge-fakephone
+    groups:
+      ingress:
+        patterns: ["*"]

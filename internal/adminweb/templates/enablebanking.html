@@ -1,0 +1,73 @@
+{{define "page-eb"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if not .Key}}
+<section class="card">
+  <div class="card-body">
+    <p>Bridge talks to banks through an Enable Banking application of your own. Bridge makes the application's key here, in the vault; only its public half leaves it.</p>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/eb/key"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Make the key</button></form>
+  </div>
+</section>
+{{else}}
+<section class="card">
+  <div class="card-head"><div class="titles"><h2>The application</h2></div></div>
+  <div class="card-body">
+    <dl class="kv">
+      <dt>State</dt><dd>{{if .Configured}}<span class="pill ok">Ready</span>{{else}}<span class="pill warn">Waiting for the application id</span>{{end}}</dd>
+      {{if .Configured}}<dt>Application id</dt><dd class="mono">{{.ApplicationID}}</dd>{{end}}
+      <dt>Key fingerprint</dt><dd class="mono">{{.Key.Fingerprint}}</dd>
+      <dt>Key made</dt><dd>{{.MadeAt}}</dd>
+      <dt>Redirect URL</dt><dd class="mono select-all">{{.CallbackURL}}</dd>
+    </dl>
+    {{with .Check}}<dl class="kv">
+      {{if .ApplicationName}}<dt>Name at Enable Banking</dt><dd>{{.ApplicationName}}</dd>{{end}}
+      {{if .Environment}}<dt>Environment</dt><dd>{{.Environment}}</dd>{{end}}
+      <dt>Redirect URL registered</dt><dd>{{if not .CallbackKnown}}Enable Banking didn't say{{else if .CallbackRegistered}}Yes{{else}}<span class="pill neg">No</span> Add the redirect URL above to the application, or banks can't send you back.{{end}}</dd>
+    </dl>{{end}}
+  </div>
+  {{if .Configured}}<div class="card-foot"><form method="post" action="/ui/eb/check"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button class="secondary" type="submit">Check with Enable Banking</button></form></div>{{end}}
+</section>
+<section class="card">
+  <div class="card-head"><div class="titles"><h2>{{if .Configured}}The public key{{else}}Register the application{{end}}</h2></div></div>
+  <div class="card-body">
+    {{if not .Configured}}<ol>
+      <li>In Enable Banking's control panel, register a new application.</li>
+      <li>Paste the public key below when it asks for one, as text.</li>
+      <li>Add the redirect URL <span class="mono select-all">{{.CallbackURL}}</span>.</li>
+      <li>Type the application id it gives you here.</li>
+    </ol>{{end}}
+    <div class="field"><label for="public-key">Public key</label><textarea id="public-key" class="mono select-all" rows="14" readonly spellcheck="false">{{.Key.PublicKeyPEM}}</textarea></div>
+    <form method="post" action="/ui/eb/app">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <div class="field">
+        <label for="application-id">Application id</label>
+        <input id="application-id" name="application_id" type="text" autocomplete="off" spellcheck="false" maxlength="128" value="{{if .Typed}}{{.Typed}}{{else}}{{.ApplicationID}}{{end}}" required>
+      </div>
+      <div class="form-actions"><button type="submit">{{if .Configured}}Change the application id{{else}}Save{{end}}</button></div>
+    </form>
+  </div>
+  <div class="card-foot"><a class="btn quiet-danger" href="/ui/eb/replace">Replace the key…</a></div>
+</section>
+{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}
+
+{{define "page-eb-replace"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+<section class="card danger-zone">
+  <div class="card-body">
+    <p>Bridge makes a new key and deletes the old one, with the application id that goes with it. The old key stops working at Enable Banking at once.</p>
+    <p>You then register the new public key in the control panel and type the new application id. Banks connected through the old application need connecting again.</p>
+  </div>
+  <div class="card-foot">
+    <form method="post" action="/ui/eb/key">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="replace" value="yes">
+      <button class="danger" type="submit">Replace the key</button>
+    </form>
+    <a class="btn plain" href="/ui/eb">Cancel</a>
+  </div>
+</section>
+{{template "shell-close" .}}{{end}}

@@ -1,0 +1,38 @@
+{{define "page-outbox"}}{{template "shell-open" .}}
+{{template "page-head" .}}
+{{with .Page}}
+{{if .RotationOwed}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>A rotation is owed</strong><span>Syncs wait until it is done. Run <code>lnbridge rotate</code> in a terminal on the host.</span></div></div>{{end}}
+{{with .BuildsPaused}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><strong>Builds are paused</strong><span>On {{stamp .At}} the app refused a batch with <code>{{.Reason}}</code> without naming a row or an account. Bridge builds nothing and contacts no bank until its own version ({{.BridgeVersion}}) or the app's ({{.AppVersion}}) changes. Update one of them.</span></div></div>{{end}}
+{{if .Read}}
+<section class="card">
+  <div class="card-head"><div class="titles"><h2>Waiting for the phone</h2></div></div>
+  <div class="card-body">
+  {{if .Waiting}}{{range .Waiting}}
+    <dl class="kv">
+      <dt>Delivery</dt><dd class="mono">{{.ID}}</dd>
+      <dt>State</dt><dd>{{if .Building}}Being built{{else}}Open: the phone imports it at its next sync{{end}}</dd>
+      <dt>Made</dt><dd>{{.Created}}</dd>
+      <dt>Batches</dt><dd>{{.Batches}} ({{.Acked}} acknowledged), {{.Rows}} rows, {{.Size}}</dd>
+      {{if .LastAck}}<dt>Last acknowledgement</dt><dd>{{.LastAck}}</dd>{{end}}
+      <dt>Ends unread</dt><dd>{{.VoidAt}}, unless the phone acknowledges a batch first</dd>
+    </dl>
+  {{end}}{{else}}
+    <p>Nothing waits. {{if .LastSettled}}The phone imported the last delivery on {{.LastSettled}}.{{end}}</p>
+  {{end}}
+  </div>
+</section>
+<section class="card">
+  <div class="card-head"><div class="titles"><h2>Left out</h2></div></div>
+  <div class="card-body">
+  {{if or .LeftOut .RowsLeftOut}}
+    <p>The app refused these and named them, so later batches leave them out. A new version of Bridge or of the app sends them again.</p>
+    {{range .LeftOut}}<dl class="kv"><dt>Account</dt><dd>{{.Name}}</dd><dt>Why</dt><dd><code>{{.Reason}}</code> on {{stamp .At}}, Bridge {{.BridgeVersion}}, app {{.AppVersion}}</dd></dl>{{end}}
+    {{range .RowsLeftOut}}<dl class="kv"><dt>Rows</dt><dd>{{.Count}}</dd><dt>Why</dt><dd><code>{{.Reason}}</code>, Bridge {{.BridgeVersion}}{{if .AppVersion}}, app {{.AppVersion}}{{else}}: their context passed the batch's cap{{end}}</dd></dl>{{end}}
+  {{else}}
+    <p>Nothing is left out.</p>
+  {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+{{template "shell-close" .}}{{end}}

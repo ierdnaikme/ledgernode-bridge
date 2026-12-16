@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ledgerno.de/spec/ln-connector/export-schema-v1.json",
+  "title": "LedgerNode connector export payload v1 and v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "export_id", "created_at", "accounts", "transactions"],
+  "properties": {
+    "schema_version": { "enum": [1, 2] },
+    "export_id": { "$ref": "#/$defs/uuid" },
+    "created_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "accounts": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/account" }
+    },
+    "transactions": {
+      "type": "array",
+      "maxItems": 50000,
+      "items": { "$ref": "#/$defs/transaction" }
+    }
+  },
+  "if": { "properties": { "schema_version": { "const": 1 } } },
+  "then": {
+    "properties": {
+      "accounts": { "items": { "not": { "required": ["balance"] } } },
+      "transactions": { "items": { "not": { "required": ["supersedes_digest"] } } }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])$"
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_account_key", "name", "currency"],
+      "properties": {
+        "source_account_key": { "$ref": "#/$defs/uuid" },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "$comment": "Display text only; the importer maps on source_account_key. A provider that supplies no account name is ordinary under PSD2, so the connector synthesizes one rather than exporting an empty string, which an importer requiring a name rejects for the whole bundle."
+        },
+        "currency": { "$ref": "#/$defs/currency" },
+        "iban_masked": { "type": "string", "maxLength": 64 },
+        "balance": { "$ref": "#/$defs/balance" }
+      }
+    },
+    "balance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "credit_debit", "currency", "reference_date", "kind"],
+      "properties": {
+        "amount": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        },
+        "credit_debit": { "enum": ["credit", "debit"] },
+        "currency": { "$ref": "#/$defs/currency" },
+        "reference_date": { "$ref": "#/$defs/date" },
+        "kind": { "const": "booked" }
+      }
+    },
+    "transaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_account_key",
+        "entry_reference",
+        "booking_date",
+        "value_date",
+        "amount",
+        "currency",
+        "credit_debit",
+        "status",
+        "remittance_information",
+        "counterparty_name",
+        "source_content_digest"
+      ],
+      "properties": {
+        "source_account_key": { "$ref": "#/$defs/uuid" },
+        "entry_reference": {
+          "type": ["string", "null"],
+          "maxLength": 500,
+          "$comment": "The bank's reference, or null when it does not identify one transaction. A provider that reuses one reference for different transactions has not supplied an identity: the connector clears it before computing source_content_digest, and the importer falls back to its own content fingerprint. Exporting a reused reference would make both sides collapse two transactions into one."
+        },
+        "booking_date": { "$ref": "#/$defs/date" },
+        "value_date": {
+          "anyOf": [
+            { "$ref": "#/$defs/date" },
+            { "type": "null" }
+          ]
+        },
+        "amount": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        },
+        "currency": { "$ref": "#/$defs/currency" },
+        "credit_debit": { "enum": ["credit", "debit"] },
+        "status": { "const": "booked" },
+        "remittance_information": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 1000 }
+        },
+        "counterparty_name": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        },
+        "source_content_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "supersedes_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "$comment": "Payload v2 only (forbidden when schema_version is 1). The source_content_digest this row's stored predecessor was exported with, when the bank replaced a provisional row by this final one. Optional and omitted, never null. Never part of source_content_digest, and never equal to this row's own source_content_digest; JSON Schema cannot express the inequality, so producers and the phone enforce it."
+        }
+      }
+    }
+  },
+  "x-ledgernode-source-content-digest": {
+    "domain": "LN-SOURCE-CONTENT-v1",
+    "encoding": "domain bytes followed by uint32 big-endian length plus normalized UTF-8 bytes for each field; null is length 0xffffffff; arrays are uint32 count followed by framed elements",
+    "normalization": "every text field is UTF-8 in Unicode Normalization Form C; producers normalize once at ingestion and both implementations reject non-NFC text rather than normalizing during validation",
+    "vectors": "spec/vectors/source-content.json",
+    "fields": [
+      "source_account_key",
+      "entry_reference",
+      "booking_date",
+      "value_date",
+      "amount",
+      "currency",
+      "credit_debit",
+      "status",
+      "remittance_information",
+      "counterparty_name"
+    ],
+    "digest": "lowercase hex SHA-256"
+  }
+}

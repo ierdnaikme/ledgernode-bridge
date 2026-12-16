@@ -67,3 +67,9 @@ go.work.sum
 .idea/
 .vscode/
 *.swp
+
+# The native SQLCipher build (scripts/build-sqlcipher.sh)
+/third_party/
+
+# scripts/owner-run.sh keeps its phone state, logs and results here.
+/.owner-run/

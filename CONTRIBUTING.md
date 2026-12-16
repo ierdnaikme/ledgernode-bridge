@@ -13,6 +13,17 @@ You need the Go version in [go.mod](go.mod) or newer, and
 git config core.hooksPath .githooks
 ```
 
+Bridge links a pinned SQLCipher, built from source into `third_party/` (ignored by Git). Build it
+once, then load its environment in each shell before any Go command:
+
+```bash
+scripts/build-sqlcipher.sh
+eval "$(scripts/sqlcipher-env.sh)"
+```
+
+Without it the build stops on purpose rather than link a plaintext SQLite. Some tests run only on
+Linux; `scripts/test-linux.sh` runs the tests in Docker.
+
 Before you open a pull request, these must pass:
 
 ```bash
@@ -22,6 +33,19 @@ go test -race ./...
 golangci-lint run ./...
 scripts/check-public-tree.sh
 ```
+
+The fake bank and every test-only switch exist only with the build tag `fakebank`, so CI also vets and
+tests that build:
+
+```bash
+go vet -tags libsqlite3,fakebank ./...
+go test -race -tags libsqlite3,fakebank ./...
+```
+
+`scripts/crashcheck.sh` stops every vault operation at every fault point with a kill, an I/O error and
+a full disk, in Docker on Linux. CI runs it nightly; run it yourself after changing how the vault
+writes files. `scripts/test-isolation.sh` checks, in Docker, that front can't read the vault process's
+memory; run it after changing how either process starts.
 
 ## What must never be committed
 
