@@ -130,7 +130,7 @@ if [[ "${soak_rc}" != "0" ]]; then
 fi
 
 # Wait up to 70s for any waiting PageWait vault process to exit, then verify only front (PID 1) runs.
-helper_img="golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea"
+helper_img="golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f"
 procs=""
 for _ in {1..70}; do
   procs="$(docker run --rm --pid="container:${bridge_cid}" "${helper_img}" ps -eo pid,comm --no-headers | grep lnbridge || true)"

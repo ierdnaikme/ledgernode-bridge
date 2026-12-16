@@ -274,9 +274,9 @@ setup_and_pair() {
 echo "Building test compose images..."
 BUILDKIT_PROGRESS=plain stack "${base_project}-build" build --quiet bridge fakephone
 
-# Helper image already cached locally (golang:1.27.4-bookworm) for volume/pid inspection without
+# Helper image already cached locally (golang:1.27.5-bookworm) for volume/pid inspection without
 # pulling extra images.
-helper_img="golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea"
+helper_img="golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f"
 
 # fill_data <project>: fills the small /data until 4 MiB are left, less than a fetch or a new root
 # asks for (twice the database plus 8 MiB), but enough for the writes a sync makes before it stops.
