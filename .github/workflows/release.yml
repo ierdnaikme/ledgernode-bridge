@@ -95,7 +95,7 @@ jobs:
         run: scripts/native-sbom.sh native-sbom.cdx.json
 
       - name: Scan the native libraries for known vulnerabilities
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.0.2
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --sbom=/github/workspace/native-sbom.cdx.json
