@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels that pull request's older run. A run on main is never cancelled:
+# each commit gets its own group, so a pull request merged by push can't cancel the run on main.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tree:
