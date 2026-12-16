@@ -91,7 +91,7 @@ services:
   # only. Funnel stays off. The node is named by TS_HOSTNAME, not by the container's hostname: a
   # container named "bridge" would resolve the core's name to itself.
   tailscale:
-    image: tailscale/tailscale:v1.104.2@sha256:b11583ad2e93e4671128538c88cf11f460444a5d7e449311dd1933a400ab849d
+    image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
     profiles:
       - tailscale
     container_name: ${LNB_NAME:-bridge}-tailscale
@@ -154,7 +154,7 @@ services:
   # At its default log level cloudflared logs the whole address of a failed request, so it runs at
   # fatal: its log no longer says when the tunnel is down, and `lnbridge status` does instead.
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     profiles:
       - cloudflare
     container_name: ${LNB_NAME:-bridge}-cloudflared
@@ -186,7 +186,7 @@ services:
 
   # Caddy on the host's ports 80 and 443, with certificates from a public CA for both names.
   caddy:
-    image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     profiles:
       - caddy
     container_name: ${LNB_NAME:-bridge}-caddy
