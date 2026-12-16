@@ -6,7 +6,7 @@ ARG CREATED=1970-01-01T00:00:00Z
 
 # Bridge links SQLCipher and OpenSSL statically, so the build runs on the target platform rather
 # than cross-compiling: a cgo build needs a matching native toolchain.
-FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS native
+FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS native
 
 WORKDIR /src
 COPY scripts/sqlcipher-pins.env scripts/build-sqlcipher.sh ./scripts/
@@ -63,7 +63,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     cp /usr/local/go/LICENSE "/out/notices/licenses/Go-$(go env GOVERSION | sed 's/^go//')-LICENSE.txt" \
     && bash ./scripts/collect-go-licenses.sh /out/notices/go-modules
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 
 ARG VERSION
 ARG REVISION
