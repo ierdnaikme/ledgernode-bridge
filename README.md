@@ -3,9 +3,9 @@
 A self-hosted container that fetches your bank transactions and hands them to the LedgerNode iPhone
 app as encrypted files that only your paired iPhone can open.
 
-> **Status: pre-release.** You can build and install it from source with the guides in
-> [docs/guide](docs/guide/README.md). There is no released image yet. The protocol is frozen at
-> [version 1](spec/README.md).
+Install from the signed container image pinned in
+[deploy/compose.release.yaml](deploy/compose.release.yaml) (or build from source) using the guides
+in [docs/guide](docs/guide/README.md). The protocol is frozen at [version 1](spec/README.md).
 
 ## What it does
 

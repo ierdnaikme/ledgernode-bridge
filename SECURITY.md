@@ -16,4 +16,4 @@ no guaranteed response time and no bug bounty.
 
 ## Supported versions
 
-There is no release yet. Until there is one, only the current `main` branch is supported.
+Only the latest release (`v0.1.0`) and the current `main` branch are supported.
