@@ -129,23 +129,39 @@ func (s *Supervisor) Call(ctx context.Context, m link.Message, start bool) (link
 			}
 			continue
 		}
+		a, err := p.await(ctx, answer)
+		if err != nil {
+			return link.Message{}, err
+		}
+		if a.Kind != KindRetired {
+			return a, nil
+		}
 		select {
-		case a := <-answer:
-			if a.Kind != KindRetired {
-				return a, nil
-			}
-			select {
-			case <-p.done:
-			case <-ctx.Done():
-				return link.Message{}, context.Cause(ctx)
-			}
 		case <-p.done:
-			return link.Message{}, ErrProcessEnded
 		case <-ctx.Done():
 			return link.Message{}, context.Cause(ctx)
 		}
 	}
 	return link.Message{}, ErrKeptEnding
+}
+
+// await waits for the answer to a request sent to p. A process may answer and end before the caller
+// runs again, and select picks at random among ready cases, so an ended process's answer is looked for
+// before the call fails. Every answer it sent is delivered before done closes (see wait).
+func (p *proc) await(ctx context.Context, answer <-chan link.Message) (link.Message, error) {
+	select {
+	case a := <-answer:
+		return a, nil
+	case <-p.done:
+		select {
+		case a := <-answer:
+			return a, nil
+		default:
+			return link.Message{}, ErrProcessEnded
+		}
+	case <-ctx.Done():
+		return link.Message{}, context.Cause(ctx)
+	}
 }
 
 // Stop kills the running process, if any, and waits for it to end.

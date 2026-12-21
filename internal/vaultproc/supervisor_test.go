@@ -255,6 +255,24 @@ func TestRequestsRacingTheEnd(t *testing.T) {
 	t.Logf("%d processes for 200 requests", sv.Starts())
 }
 
+func TestAnswerOutlivesItsProcess(t *testing.T) {
+	t.Parallel()
+	p := &proc{done: make(chan struct{})}
+	close(p.done)
+	// Both are ready each time; a plain select would drop about half of the answers.
+	for range 100 {
+		answer := make(chan link.Message, 1)
+		answer <- link.Message{Kind: "answer"}
+		if a, err := p.await(t.Context(), answer); err != nil || a.Kind != "answer" {
+			t.Fatalf("an answer sent before the end: %q, %v", a.Kind, err)
+		}
+	}
+	// Control: without an answer, the end is reported.
+	if _, err := p.await(t.Context(), make(chan link.Message, 1)); !errors.Is(err, ErrProcessEnded) {
+		t.Fatalf("no answer: %v", err)
+	}
+}
+
 func TestNotRunningAndEnded(t *testing.T) {
 	t.Parallel()
 	sv, _ := newSupervisor(t, handlers(nil))
