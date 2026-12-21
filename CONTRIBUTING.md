@@ -47,6 +47,27 @@ a full disk, in Docker on Linux, and `scripts/test-isolation.sh` checks, in Dock
 read the vault process's memory. CI runs both when relevant code changes on `main` (and on manual
 dispatch); run them yourself after changing how the vault writes files or how either process starts.
 
+## Work without the iPhone app
+
+The LedgerNode iPhone app is not open source, but you do not need it to work on Bridge.
+`internal/cmd/fakephone` is a command-line stand-in that pairs with Bridge, syncs and imports
+deliveries, and the `fakebank` build gives it invented transactions to fetch.
+
+To run the whole path, you need Docker and Python 3:
+
+```bash
+scripts/test-compose.sh
+```
+
+It builds both images, sets up a throwaway Bridge with the fake bank, pairs the fake phone, syncs,
+imports a delivery, and then removes its containers and volumes. Read the script for the commands if
+you want to repeat a step by hand. `scripts/e2e.sh` does the same for failures, such as a cut
+download, a revoked phone or a full disk.
+
+Work on bank connections, the admin pages, deployment or the guides needs nothing from the app. A
+change to `spec/`, or to what the phone sends or receives, needs a matching change in the app, so open
+an issue first.
+
 ## What must never be committed
 
 - Keys, tokens, passphrases, `.env` files, databases, backups or `.lnx` files.
