@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// Terminal is a command running on the far side of a pseudo-terminal.
+// Terminal is a pseudo-terminal as a person uses it, with a command (Start) or the test itself (Open)
+// on its far side.
 type Terminal struct {
 	t      *testing.T
 	master *os.File
@@ -22,6 +23,23 @@ type Terminal struct {
 	mu     sync.Mutex
 	output bytes.Buffer
 	closed chan struct{}
+}
+
+// Open returns a new pseudo-terminal and its far side, the file a command would have as its standard
+// input and output. It is for tests that run the code which uses the terminal in their own process.
+func Open(t *testing.T) (*Terminal, *os.File) {
+	t.Helper()
+	master, slave, err := open()
+	if err != nil {
+		t.Fatalf("pseudo-terminal: %v", err)
+	}
+	term := &Terminal{t: t, master: master, closed: make(chan struct{})}
+	go term.read()
+	t.Cleanup(func() {
+		_ = slave.Close()
+		_ = master.Close()
+	})
+	return term, slave
 }
 
 // Start runs cmd with a new pseudo-terminal as its controlling terminal and its standard input,

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 )
 
@@ -120,22 +121,21 @@ func (c *Client) Run(args []string) int {
 	}
 }
 
-// answer prints a prompt and reads one line, without echo for a secret. Ctrl-C while it waits ends
-// the command, with the terminal's echo restored.
+// answer prints a prompt and reads one line, without echo for a secret: echo is off before the prompt
+// shows, since a person or a paste may answer at once. Ctrl-C while it waits ends the command, with the
+// terminal's echo restored.
 func (c *Client) answer(lines *bufio.Reader, secret bool, prompt string, signals <-chan os.Signal) ([]byte, int, bool) {
 	fd := int(c.Stdin.Fd()) //nolint:gosec // a descriptor number fits an int
-	var restore func()
 	if secret {
 		if !term.IsTerminal(fd) {
 			c.fail("lnbridge: this command reads a secret from a terminal; run it with docker exec -it")
 			return nil, StatusFailed, false
 		}
-		state, err := term.GetState(fd)
+		restore, err := hideInput(fd)
 		if err != nil {
 			c.fail("lnbridge: %v", err)
 			return nil, StatusFailed, false
 		}
-		restore = func() { _ = term.Restore(fd, state) }
 		defer restore()
 	}
 	_, _ = io.WriteString(c.Stdout, prompt)
@@ -146,7 +146,7 @@ func (c *Client) answer(lines *bufio.Reader, secret bool, prompt string, signals
 	got := make(chan read, 1)
 	go func() {
 		if secret {
-			b, err := term.ReadPassword(fd)
+			b, err := readHidden(fd)
 			got <- read{b, err}
 			return
 		}
@@ -175,6 +175,50 @@ func (c *Client) answer(lines *bufio.Reader, secret bool, prompt string, signals
 	case <-signals:
 		_, _ = fmt.Fprintln(c.Stdout)
 		return nil, StatusInterrupted, false
+	}
+}
+
+// hideInput turns the terminal's echo off and returns the function that puts its settings back. What
+// was typed before stays queued for the next read.
+func hideInput(fd int) (restore func(), err error) {
+	before, err := unix.IoctlGetTermios(fd, ioctlGetTermios)
+	if err != nil {
+		return nil, err
+	}
+	hidden := *before
+	hidden.Lflag &^= unix.ECHO
+	hidden.Lflag |= unix.ICANON | unix.ISIG
+	hidden.Iflag |= unix.ICRNL
+	if err := unix.IoctlSetTermios(fd, ioctlSetTermios, &hidden); err != nil {
+		return nil, err
+	}
+	return func() { _ = unix.IoctlSetTermios(fd, ioctlSetTermios, before) }, nil
+}
+
+// readHidden reads one line from a terminal that hideInput set. It treats keys as term.ReadPassword
+// does, but leaves the terminal's settings alone: ReadPassword turns echo off itself, which could
+// come after Ctrl-C had restored it.
+func readHidden(fd int) ([]byte, error) {
+	var line []byte
+	var key [1]byte
+	for {
+		n, err := unix.Read(fd, key[:])
+		if err != nil {
+			clear(line)
+			return nil, err
+		}
+		if n == 0 {
+			continue // Ctrl-D, which ends nothing here
+		}
+		switch key[0] {
+		case '\n':
+			return line, nil
+		case '\r':
+		case '\b':
+			line = line[:max(len(line)-1, 0)]
+		default:
+			line = append(line, key[0])
+		}
 	}
 }
 
