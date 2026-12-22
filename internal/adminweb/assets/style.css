@@ -509,6 +509,10 @@ svg {
   background: var(--inset);
 }
 
+.card-body > .banner + .kv {
+  margin-top: 1rem;
+}
+
 .kv dt,
 .kv dd {
   margin: 0;

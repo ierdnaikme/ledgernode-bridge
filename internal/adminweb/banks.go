@@ -223,6 +223,8 @@ type connView struct {
 	Attention    []string
 	Accounts     []banking.StoredAccount
 	LastFetch    string
+	FetchFailed  bool   // the last fetch failed, for whatever reason
+	Failure      string // why, when it needs nothing from the owner; Attention says it otherwise
 	Disconnected string // when, for a disconnected connection
 	Revoked      bool   // the provider confirmed the revocation
 }
@@ -264,6 +266,8 @@ func (s *Server) banksPage(w http.ResponseWriter, r *http.Request, status int, n
 			if c.LastFetchAt != nil {
 				v.LastFetch = stamp(*c.LastFetchAt)
 			}
+			v.FetchFailed = c.LastFetchClass != "" && c.LastFetchClass != "ok"
+			v.Failure = fetchFailure(c.LastFetchClass, v.ProviderName)
 			v.Attention = attention(c, now)
 			v.Expires = "unknown"
 			if c.ValidUntil != nil {
@@ -302,6 +306,10 @@ func attention(c banking.Connection, now time.Time) []string {
 		out = append(out, "The last fetch was refused: the bank wants you to log in again. Renew the connection.")
 	case "bank_not_supported":
 		out = append(out, "The last fetch was refused: the bank no longer gives Bridge access. Renew the connection.")
+	case "no_accounts":
+		out = append(out, "The last fetch failed: the bank shares no account with Bridge. Renew the connection.")
+	case "not_configured":
+		out = append(out, "The last fetch failed: "+providerName(providerOf(c.Provider))+" isn't set up in Bridge.")
 	}
 	if c.NeedsReview > 0 {
 		out = append(out, plural(c.NeedsReview, "account")+" couldn't be matched with certainty after a renewal and are not fetched.")
@@ -310,6 +318,29 @@ func attention(c banking.Connection, now time.Time) []string {
 		out = append(out, plural(c.NoLongerShared, "account")+" the bank no longer shares are not fetched.")
 	}
 	return out
+}
+
+// fetchFailure says, in words, why a bank's last fetch failed when the owner has nothing to renew or
+// set up. It is empty after a fetch that worked, before the first one, and for the classes attention
+// explains.
+func fetchFailure(class, provider string) string {
+	switch class {
+	case "", "ok", "consent_expired", "credentials", "bank_not_supported", "no_accounts", "not_configured":
+		return ""
+	case "bank_unavailable":
+		return "The last fetch failed: the bank didn't answer as it should. There is nothing to renew; sync again later."
+	case "network":
+		return "The last fetch failed: " + provider + " couldn't be reached, or took too long. Sync again later."
+	case "rate_limited":
+		return "The last fetch failed: the bank or " + provider + " asked Bridge to slow down. Sync again later."
+	case "usage_limit":
+		return "The last fetch failed: the usage limit of your " + provider + " account is reached."
+	case "unsupported_period":
+		return "The last fetch failed: the bank refused the dates Bridge asked for."
+	case "malformed_response", "response_too_large":
+		return "The last fetch failed: Bridge couldn't use the answer it got. Sync again later."
+	}
+	return "The last fetch didn't finish: it stopped inside Bridge, not at the bank. Sync again later."
 }
 
 // banksDisconnectGet asks for a confirmation.

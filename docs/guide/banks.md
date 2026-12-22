@@ -16,6 +16,14 @@ Every bank gives Bridge a consent for a limited time, shown on the page. It is o
 far less, even one day. A bank whose consent ends soon is marked. "Renew" asks for a new consent and keeps the
 accounts, so the rows already on your phone are recognised.
 
+## When a bank fails
+
+"Last fetch failed" marks a bank whose last fetch didn't work, and the card says why. If it says there is nothing to
+renew, wait and sync again later: the fault is often the bank's own, and its app may be down too. The next fetch
+catches up on what was missed. A failed fetch counts towards the [four a day](every-sync.md).
+
+One bank that fails doesn't hold back the others. Their new transactions still go to your phone.
+
 ## Disconnect
 
 "Disconnect" asks the provider to revoke the bank's consent, then stops fetching from it. The transactions already

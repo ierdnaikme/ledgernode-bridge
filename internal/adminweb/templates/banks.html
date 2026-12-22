@@ -5,12 +5,13 @@
 {{if .Finishing}}<div class="banner" role="status">{{template "i-refresh"}}<div class="banner-text"><span>Bridge is finishing a bank's connection. Reload this page in a moment.</span></div></div>{{end}}
 {{range .Connections}}
 <section class="card">
-  <div class="card-head"><div class="titles"><h2>{{.BankName}}</h2><p class="sub">{{.Country}} · {{.ProviderName}}</p></div>{{if .Attention}}<span class="pill warn">Needs attention</span>{{else}}<span class="pill ok">Connected</span>{{end}}</div>
+  <div class="card-head"><div class="titles"><h2>{{.BankName}}</h2><p class="sub">{{.Country}} · {{.ProviderName}}</p></div>{{if .Attention}}<span class="pill warn">Needs attention</span>{{else if .FetchFailed}}<span class="pill neg">Last fetch failed</span>{{else}}<span class="pill ok">Connected</span>{{end}}</div>
   <div class="card-body">
     {{range .Attention}}<div class="banner warn" role="status">{{template "i-alert"}}<div class="banner-text"><span>{{.}}</span></div></div>{{end}}
+    {{with .Failure}}<div class="banner neg" role="status">{{template "i-alert"}}<div class="banner-text"><span>{{.}}</span></div></div>{{end}}
     <dl class="kv">
       <dt>Consent ends</dt><dd>{{.Expires}}{{if .Expired}} <span class="pill neg">Ended</span>{{end}}</dd>
-      <dt>Last fetch</dt><dd>{{if .LastFetch}}{{.LastFetch}}{{else}}none yet: the phone starts fetches{{end}}</dd>
+      <dt>Last fetch</dt><dd>{{if .LastFetch}}{{.LastFetch}}{{if .FetchFailed}} <span class="pill neg">Failed</span>{{end}}{{else}}none yet: the phone starts fetches{{end}}</dd>
       <dt>Accounts</dt><dd>{{range .Accounts}}<div>{{.Label}}{{if .NeedsReview}} <span class="pill warn">not matched</span>{{end}}{{if .NoLongerShared}} <span class="pill warn">no longer shared</span>{{end}}</div>{{else}}none{{end}}</dd>
     </dl>
   </div>

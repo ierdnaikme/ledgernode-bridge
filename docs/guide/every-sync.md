@@ -17,6 +17,8 @@ they may be asked.
 
 - **Pair again**: the phone was removed, or Bridge was restored from an older copy. Run `lnbridge pair`.
 - **A bank needs attention**: its consent ended or the bank refused. Renew it on the [Banks](banks.md) page.
+- **A bank could not be reached**: at least one bank failed, and no bank had anything new. The
+  [Banks](banks.md#when-a-bank-fails) page shows which bank, and why.
 - **Disk full**: Bridge stopped before contacting a bank. Make room on the host; see [A full disk](full-disk.md).
 
 ## What to look at now and then

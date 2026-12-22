@@ -141,3 +141,73 @@ func TestAOneDayConsentShowsItsEndAndAsksForARenewal(t *testing.T) {
 		t.Fatalf("one-day consent: %q", body)
 	}
 }
+
+// setLastFetch stores the outcome of a bank's last fetch, as a sync leaves it.
+func setLastFetch(t *testing.T, srv *Server, bank, class string) {
+	t.Helper()
+	v, err := openTestVault(t, srv.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = v.Close() }()
+	res, err := v.DB().ExecContext(context.Background(),
+		`UPDATE bank_connections SET last_fetch_class = ?, last_fetch_at = 1796299200 WHERE aspsp_name = ?`, class, bank)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		t.Fatalf("updated %d connections of %s: %v", n, bank, err)
+	}
+}
+
+// card is one bank's section of the banks page.
+func card(t *testing.T, body, bank string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(body, "<h2>"+bank+"</h2>")
+	if !found {
+		t.Fatalf("the banks page lacks %s: %q", bank, body)
+	}
+	section, _, _ := strings.Cut(rest, "</section>")
+	return section
+}
+
+func TestBanksPageShowsWhichBankFailedAndWhy(t *testing.T) {
+	srv, a, fake, _ := exampleBankServer(t)
+	fake.AddBank(ebfake.Bank{Name: "Other Bank", Country: "LU", Accounts: exampleAccounts})
+	connect(t, srv, a, fake, nil)
+	connect(t, srv, a, fake, url.Values{"country": {"LU"}, "bank_name": {"Other Bank"}})
+	setLastFetch(t, srv, "Other Bank", "ok")
+
+	const failed, attention = `<span class="pill neg">Last fetch failed</span>`, `<span class="pill warn">Needs attention</span>`
+	for class, want := range map[string]struct{ pill, why string }{
+		"bank_unavailable":   {failed, "the bank didn&#39;t answer as it should"},
+		"network":            {failed, "Enable Banking couldn&#39;t be reached"},
+		"rate_limited":       {failed, "asked Bridge to slow down"},
+		"usage_limit":        {failed, "the usage limit of your Enable Banking account"},
+		"unsupported_period": {failed, "refused the dates"},
+		"malformed_response": {failed, "couldn&#39;t use the answer"},
+		"response_too_large": {failed, "couldn&#39;t use the answer"},
+		"internal":           {failed, "stopped inside Bridge"},
+		"consent_expired":    {attention, "wants you to log in again"},
+		"no_accounts":        {attention, "shares no account"},
+		"not_configured":     {attention, "Enable Banking isn&#39;t set up"},
+	} {
+		setLastFetch(t, srv, "Example Bank", class)
+		body := a.get("/ui/banks").Body.String()
+		got := card(t, body, "Example Bank")
+		if !strings.Contains(got, want.pill) || strings.Count(got, want.why) != 1 || strings.Count(got, `class="banner `) != 1 ||
+			!strings.Contains(got, `UTC <span class="pill neg">Failed</span>`) {
+			t.Errorf("%s: %q", class, got)
+		}
+		// Control: the bank that worked says nothing of it.
+		if other := card(t, body, "Other Bank"); !strings.Contains(other, "Connected") || strings.Contains(strings.ToLower(other), "failed") {
+			t.Errorf("%s: the other bank: %q", class, other)
+		}
+	}
+
+	// The next fetch that works clears it.
+	setLastFetch(t, srv, "Example Bank", "ok")
+	if got := card(t, a.get("/ui/banks").Body.String(), "Example Bank"); !strings.Contains(got, "Connected") || strings.Contains(strings.ToLower(got), "failed") {
+		t.Errorf("after a fetch that worked: %q", got)
+	}
+}
