@@ -3,13 +3,19 @@
 package vaultproc
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
+	"log"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/ierdnaikme/ledgernode-bridge/internal/banking"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fakebank"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/fetch"
+	"github.com/ierdnaikme/ledgernode-bridge/internal/gocardless"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/markers"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/proto/api"
 	"github.com/ierdnaikme/ledgernode-bridge/internal/vault"
@@ -75,6 +81,76 @@ func TestRunnerStatesFromScenarios(t *testing.T) {
 	v := newPairedVault(t)
 	if r := v.run(t, context.Background(), fakebank.Small); r.State != api.NoChanges || r.Class != api.None {
 		t.Fatalf("no banks: %+v", r)
+	}
+}
+
+// failingGoCardless answers every request with one error.
+type failingGoCardless struct{ err error }
+
+func (f failingGoCardless) Transactions(context.Context, string, string, string) (gocardless.Transactions, error) {
+	return gocardless.Transactions{}, f.err
+}
+
+// One bank that fails, even in a way Bridge didn't expect, never holds back the rows of another.
+func TestRunnerDeliversTheOtherBanksWhenOneFails(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name            string
+		err             error
+		delivered, none api.Class // with rows from the other bank, and with nothing new from it
+		logged          bool
+	}{
+		{"unavailable", banking.ErrBankUnavailable, api.ProviderUnavailable, api.ProviderUnavailable, false},
+		{"consent ended", banking.ErrConsentExpired, api.BankAttentionRequired, api.BankAttentionRequired, false},
+		{"unexpected", errors.New("detail that stays out of the log"), api.FetchIncomplete, api.Internal, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			v := newPairedVault(t)
+			v.install(t, fakebank.Small, fakebank.EnableBanking)
+			v.install(t, fakebank.Small, fakebank.GoCardless)
+			var logs bytes.Buffer
+			run := NewRunner(SyncConfig{Root: v.root, BridgeVersion: "1.0.0-test", Log: log.New(&logs, "", 0),
+				Banks: func(_ *sql.DB, now time.Time) (fetch.TransactionSource, fetch.GoCardlessSource, error) {
+					b, err := fakebank.New(fakebank.Small, now)
+					if err != nil {
+						return nil, nil, err
+					}
+					return b.EnableBanking(), failingGoCardless{tc.err}, nil
+				}})
+			sync := func() Result {
+				return run(ctx, Job{ID: wire.NewUUID(), Recipient: v.tp.RecipientID, Credential: append([]byte(nil), v.tp.Credential...),
+					AppVersion: "1.0.0 (1)", Deadline: time.Now().Add(api.ProcessingLimit)})
+			}
+			if r := sync(); r.State != api.DeliveryReady || r.Class != tc.delivered || r.Delivery.IsZero() {
+				t.Fatalf("with rows from the other bank: %+v, want delivery_ready/%s", r, tc.delivered)
+			}
+			if n := storedRows(t, v); n != 5 {
+				t.Fatalf("stored %d rows, want the other bank's 5", n)
+			}
+			if got := strings.Contains(logs.String(), "the Banks page shows which bank"); got != tc.logged || strings.Contains(logs.String(), "detail") {
+				t.Fatalf("log: %q", logs.String())
+			}
+
+			// Control: once that delivery is imported and nothing new comes, the job reports the failure.
+			s, err := vault.Open(ctx, v.root, vault.Passphrase(testPassphrase), time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.DB().ExecContext(ctx, `UPDATE pairing_outbox SET watermark = (SELECT max(last_revision) FROM batches)`); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.DB().ExecContext(ctx, `UPDATE deliveries SET state = 'settled', ended_at = created_at WHERE state = 'open'`); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if r := sync(); r.State != api.Failed || r.Class != tc.none {
+				t.Fatalf("with nothing new: %+v, want failed/%s", r, tc.none)
+			}
+		})
 	}
 }
 

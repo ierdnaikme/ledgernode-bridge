@@ -52,6 +52,26 @@ type FetchOutcome struct {
 	Pass fetch.PhoneOutcome
 }
 
+// DeliveryClass is the class to report with a delivery built after the fetch, and whether to build one
+// at all: not when the fetch was stopped before any bank contact, or its own pairing was revoked.
+//
+// A bank that fails never holds back the rows of the others. The expected failures are warnings that a
+// delivery carries. It can't carry internal, so one bank's unexpected failure is reported as
+// fetch_incomplete there: the batches are valid, and another sync is needed.
+func (o FetchOutcome) DeliveryClass() (api.Class, bool) {
+	if !o.Contacted || o.Revoked {
+		return o.Class, false
+	}
+	seen := make([]api.Class, 0, len(o.Seen))
+	for _, c := range o.Seen {
+		if c == api.Internal {
+			c = api.FetchIncomplete
+		}
+		seen = append(seen, c)
+	}
+	return api.Select(seen), true
+}
+
 // Fetch runs a sync's fetch. It contacts no bank when this open found a restored copy, while a
 // rotation is owed, the disk lacks room
 // for twice the database plus one batch, builds are paused, or a delivery to the pairing is open.

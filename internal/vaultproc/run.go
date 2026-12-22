@@ -83,9 +83,13 @@ func NewRunner(cfg SyncConfig) Runner {
 		if err != nil {
 			return fail("fetch", err)
 		}
-		if out.Class != api.None && !slices.Contains(api.WarningClasses, out.Class) {
-			// Blocked before any bank contact, or a class no delivery can carry.
+		class, deliver := out.DeliveryClass()
+		if !deliver {
+			// Blocked before any bank contact, or revoked while it ran.
 			return Result{State: api.Failed, Class: out.Class}
+		}
+		if slices.Contains(out.Seen, api.Internal) {
+			logf("sync: a bank's fetch failed inside Bridge; the Banks page shows which bank")
 		}
 		b, err := s.Build(ctx, job.Recipient, cfg.BridgeVersion, now())
 		if err != nil {
@@ -93,7 +97,7 @@ func NewRunner(cfg SyncConfig) Runner {
 		}
 		switch {
 		case b.Built:
-			return Result{State: api.DeliveryReady, Class: out.Class, Delivery: b.Delivery}
+			return Result{State: api.DeliveryReady, Class: class, Delivery: b.Delivery}
 		case out.Class == api.None:
 			return Result{State: api.NoChanges, Class: api.None}
 		default:
