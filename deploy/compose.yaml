@@ -91,7 +91,7 @@ services:
   # only. Funnel stays off. The node is named by TS_HOSTNAME, not by the container's hostname: a
   # container named "bridge" would resolve the core's name to itself.
   tailscale:
-    image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     profiles:
       - tailscale
     container_name: ${LNB_NAME:-bridge}-tailscale
