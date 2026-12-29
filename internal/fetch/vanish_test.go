@@ -88,7 +88,7 @@ func TestDisappearedRowsRules(t *testing.T) {
 		},
 	}
 	for _, c := range cases {
-		got := disappearedRows(c.stored, c.present, from, to)
+		got := disappearedRows(c.stored, c.present, from, to).guarded(nil)
 		if gone := identitiesOf(got.disappeared); !reflect.DeepEqual(gone, append([]string{}, c.wantGone...)) &&
 			(len(gone) != 0 || len(c.wantGone) != 0) {
 			t.Errorf("%s: disappeared = %v, want %v", c.name, gone, c.wantGone)
@@ -129,9 +129,17 @@ func TestGuardedResponseMarksNothing(t *testing.T) {
 		contentRow("c", "2026-08-05", false), contentRow("d", "2026-08-06", false),
 		contentRow("e", "2026-08-06", false),
 	}
-	got := disappearedRows(stored, presentSet(), "2026-08-02", "2026-08-07")
-	if !got.guardTripped || len(got.disappeared) != 0 || got.inWindow != 5 {
+	assessment := disappearedRows(stored, presentSet(), "2026-08-02", "2026-08-07")
+	if got := assessment.guarded(nil); !got.guardTripped || len(got.disappeared) != 0 || got.inWindow != 5 {
 		t.Fatalf("assessment = %+v", got)
+	}
+	// One explained row leaves four of five without a final version: still too many.
+	if got := assessment.guarded(presentSet("a")); !got.guardTripped || len(got.disappeared) != 0 {
+		t.Fatalf("one explained: assessment = %+v", got)
+	}
+	// Two leave three, which is always plausible. The explained rows are still marked.
+	if got := assessment.guarded(presentSet("a", "b")); got.guardTripped || len(got.disappeared) != 5 {
+		t.Fatalf("two explained: assessment = %+v", got)
 	}
 }
 

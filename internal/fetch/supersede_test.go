@@ -305,3 +305,119 @@ func TestGoCardlessRowsAreNeverLinked(t *testing.T) {
 		}
 	}
 }
+
+// A bank that catches up after a few days without booking finalizes every open card payment at
+// once. All of the account's reference-less rows then leave the feed together, but each one's final
+// version is in the same response, so the response is complete and every row must link.
+func TestManyRowsFinalizedAtOnceAllLink(t *testing.T) {
+	t.Parallel()
+	for _, count := range []int{3, 4, 12} {
+		harness := newFetchTest(t)
+		key := harness.addAccount(t, "uid-1", false)
+		var provisional, final []eb.Transaction
+		for index := 1; index <= count; index++ {
+			amount := fmt.Sprintf("%d.50", index)
+			booking := fmt.Sprintf("2026-08-0%d", 2+index%3)
+			provisional = append(provisional, provisionalTransaction(amount, booking, booking))
+			final = append(final, finalTransaction(fmt.Sprintf("REF-FINAL-%d", index), amount, "2026-08-07", booking))
+		}
+		harness.source.transactions["uid-1"] = provisional
+		if _, err := harness.service.Fetch(context.Background(), harness.connectionID(), true); err != nil {
+			t.Fatal(err)
+		}
+		digests := map[string]string{}
+		for _, row := range supersedeRows(t, harness, key) {
+			digests[row.Amount] = row.Digest
+		}
+
+		harness.source.transactions["uid-1"] = final
+		result := fetchAgain(t, harness, 7)
+		if result.ReplacedVersions != count || result.Inserted != 0 || result.VanishedRows != 0 || result.VanishGuardTrips != 0 {
+			t.Fatalf("%d rows: result = %+v", count, result)
+		}
+		rows := supersedeRows(t, harness, key)
+		if len(rows) != count {
+			t.Fatalf("%d rows: stored %d", count, len(rows))
+		}
+		for _, row := range rows {
+			if row.Kind != "reference" || row.Supersedes.String != digests[row.Amount] || row.Vanished.Valid {
+				t.Fatalf("%d rows: row = %+v, want it to replace %s", count, row, digests[row.Amount])
+			}
+		}
+	}
+}
+
+// Provisional rows whose final versions were stored as rows of their own must not hold the guard
+// tripped, or no later provisional row could link until they leave the fetch window.
+func TestRowsWithAStoredFinalVersionDoNotBlockLaterLinks(t *testing.T) {
+	t.Parallel()
+	harness := newFetchTest(t)
+	key := harness.addAccount(t, "uid-1", false)
+	var provisional, final []eb.Transaction
+	for index := 1; index <= 4; index++ {
+		amount := fmt.Sprintf("%d.50", index)
+		provisional = append(provisional, provisionalTransaction(amount, "2026-08-03", "2026-08-03"))
+		final = append(final, finalTransaction(fmt.Sprintf("REF-FINAL-%d", index), amount, "2026-08-06", "2026-08-03"))
+	}
+	later := provisionalTransaction("9.50", "2026-08-05", "2026-08-05")
+	harness.source.transactions["uid-1"] = append([]eb.Transaction{later}, provisional...)
+	if _, err := harness.service.Fetch(context.Background(), harness.connectionID(), true); err != nil {
+		t.Fatal(err)
+	}
+	// Both versions in one response: the final rows are stored beside the provisional ones.
+	harness.source.transactions["uid-1"] = append(append([]eb.Transaction{later}, provisional...), final...)
+	if both := fetchAgain(t, harness, 1); both.Inserted != 4 || both.ReplacedVersions != 0 {
+		t.Fatalf("both = %+v", both)
+	}
+
+	harness.source.transactions["uid-1"] = append(
+		[]eb.Transaction{finalTransaction("REF-LATER", "9.50", "2026-08-07", "2026-08-05")}, final...)
+	result := fetchAgain(t, harness, 1)
+	if result.VanishGuardTrips != 0 || result.ReplacedVersions != 1 || result.Inserted != 0 || result.VanishedRows != 4 {
+		t.Fatalf("result = %+v", result)
+	}
+	if row := rowWithAmount(t, harness, key, "9.50"); row.Identity != "REF-LATER" || !row.Supersedes.Valid {
+		t.Fatalf("the later row did not link: %+v", row)
+	}
+	for _, row := range supersedeRows(t, harness, key) {
+		if row.Kind == "content" && !row.Vanished.Valid {
+			t.Fatalf("a doubled provisional row was not marked: %+v", row)
+		}
+	}
+}
+
+// A final row that already replaced its own provisional row says nothing about a second purchase
+// with the same amount and date, so it does not count as that purchase's final version.
+func TestALinkedFinalRowDoesNotExplainAnotherDisappearance(t *testing.T) {
+	t.Parallel()
+	harness := newFetchTest(t)
+	key := harness.addAccount(t, "uid-1", false)
+	var provisional, final, second []eb.Transaction
+	for index := 1; index <= 4; index++ {
+		amount := fmt.Sprintf("%d.50", index)
+		provisional = append(provisional, provisionalTransaction(amount, "2026-08-03", "2026-08-03"))
+		final = append(final, finalTransaction(fmt.Sprintf("REF-FINAL-%d", index), amount, "2026-08-06", "2026-08-03"))
+		second = append(second, provisionalTransaction(amount, "2026-08-04", "2026-08-03"))
+	}
+	harness.source.transactions["uid-1"] = provisional
+	if _, err := harness.service.Fetch(context.Background(), harness.connectionID(), true); err != nil {
+		t.Fatal(err)
+	}
+	harness.source.transactions["uid-1"] = final
+	if linked := fetchAgain(t, harness, 1); linked.ReplacedVersions != 4 || linked.Inserted != 0 {
+		t.Fatalf("linked = %+v", linked)
+	}
+	harness.source.transactions["uid-1"] = append(append([]eb.Transaction{}, final...), second...)
+	if added := fetchAgain(t, harness, 1); added.Inserted != 4 || added.Unchanged != 4 {
+		t.Fatalf("added = %+v", added)
+	}
+
+	harness.source.transactions["uid-1"] = final
+	result := fetchAgain(t, harness, 1)
+	if result.VanishGuardTrips != 1 || result.VanishedRows != 0 {
+		t.Fatalf("result = %+v", result)
+	}
+	if rows := supersedeRows(t, harness, key); len(rows) != 8 {
+		t.Fatalf("stored rows = %d, want 8", len(rows))
+	}
+}

@@ -184,11 +184,20 @@ func (s *Service) storeAccount(
 	if err != nil {
 		return upsertCounts{}, err
 	}
-	assessment, stored, err := markDisappeared(ctx, transaction, target, rows, fetched.from, fetched.to, now)
+	stored, err := loadContentRows(ctx, transaction, target, fetched.from, fetched.to)
 	if err != nil {
 		return upsertCounts{}, err
 	}
-	applied, err := applyReplacements(ctx, transaction, target, assessment, stored, rows, now)
+	assessment := disappearedRows(stored, contentIdentities(rows), fetched.from, fetched.to)
+	found, err := findReplacements(ctx, transaction, target, assessment, stored, rows)
+	if err != nil {
+		return upsertCounts{}, err
+	}
+	assessment = assessment.guarded(found.explained)
+	if err := markDisappeared(ctx, transaction, target, assessment, now); err != nil {
+		return upsertCounts{}, err
+	}
+	applied, err := applyReplacements(ctx, transaction, target, assessment, found, now)
 	if err != nil {
 		return upsertCounts{}, err
 	}

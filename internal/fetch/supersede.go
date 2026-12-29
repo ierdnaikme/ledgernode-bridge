@@ -19,73 +19,111 @@ type appliedReplacements struct {
 	linkedThisFetch int
 }
 
-// applyReplacements links the account's disappeared rows with the rows this response would insert
-// as new, and turns each stored provisional row into its final version in place. It runs inside the
-// account's store transaction, after disappearance was marked and before the ordinary upsert.
+// foundReplacements is how one response explains the rows that left the feed.
+type foundReplacements struct {
+	// pairs are the disappeared rows to turn into the rows this response would insert as new.
+	pairs           []replacementPair
+	goneByIdentity  map[string]storedContentRow
+	freshByIdentity map[string]identifiedTransaction
+	// explained holds the identities of the disappeared rows whose final version this response
+	// carries: those in pairs, and those whose final version is already stored as a row of its own.
+	explained map[string]struct{}
+}
+
+// findReplacements looks for the final versions of the account's disappeared rows in this response.
+// It only reads.
 //
-// The disappeared side is every stored content row that has left the feed: the ones this fetch just
-// marked and the ones an earlier fetch marked, as long as this response does not carry them. When
-// the sanity guard tripped, the response is treated as incomplete and nothing is linked.
-func applyReplacements(
+// The disappeared side is every stored content row that has left the feed: the ones the assessment
+// found now and the ones an earlier fetch marked, as long as this response does not carry them.
+func findReplacements(
 	ctx context.Context,
 	transaction *sql.Tx,
 	target accountTarget,
 	assessment vanishAssessment,
 	stored []storedContentRow,
 	incoming []identifiedTransaction,
+) (foundReplacements, error) {
+	found := foundReplacements{
+		goneByIdentity:  map[string]storedContentRow{},
+		freshByIdentity: map[string]identifiedTransaction{},
+		explained:       map[string]struct{}{},
+	}
+	present := contentIdentities(incoming)
+	newlyGone := assessment.identities()
+	var gone []linkRow
+	for _, row := range stored {
+		if _, unmarked := newlyGone[row.identity]; !row.vanished && !unmarked {
+			continue
+		}
+		if _, returned := present[row.identity]; returned {
+			continue
+		}
+		found.goneByIdentity[row.identity] = row
+		gone = append(gone, row.linkRow())
+	}
+	if len(gone) == 0 {
+		return found, nil
+	}
+
+	// settled are final rows that are stored already without having replaced anything.
+	var fresh, settled []linkRow
+	for _, row := range incoming {
+		if row.matchDate == "" {
+			continue
+		}
+		exists, replacedAnother, err := storedRowState(ctx, transaction, target, row.kind, row.id)
+		if err != nil {
+			return foundReplacements{}, err
+		}
+		view := row.linkRow()
+		switch {
+		case !exists:
+			found.freshByIdentity[view.identity] = row
+			fresh = append(fresh, view)
+		case row.kind == "reference" && !replacedAnother:
+			settled = append(settled, view)
+		}
+	}
+
+	found.pairs = linkReplacements(gone, fresh)
+	for _, pair := range found.pairs {
+		found.explained[pair.disappeared] = struct{}{}
+	}
+	// A row whose final version was stored beside it can no longer be linked, because the phone
+	// knows both. It still left for a known reason, so it must not hold the guard tripped and keep
+	// later rows from linking.
+	var unlinked []linkRow
+	for _, row := range gone {
+		if _, linked := found.explained[row.identity]; !linked {
+			unlinked = append(unlinked, row)
+		}
+	}
+	for _, pair := range linkReplacements(unlinked, settled) {
+		found.explained[pair.disappeared] = struct{}{}
+	}
+
+	return found, nil
+}
+
+// applyReplacements turns each linked provisional row into its final version in place. It runs
+// inside the account's store transaction, after disappearance was marked and before the ordinary
+// upsert. When the sanity guard tripped, the response is treated as incomplete and nothing is
+// linked.
+func applyReplacements(
+	ctx context.Context,
+	transaction *sql.Tx,
+	target accountTarget,
+	assessment vanishAssessment,
+	found foundReplacements,
 	now time.Time,
 ) (appliedReplacements, error) {
 	applied := appliedReplacements{replaced: map[string]struct{}{}}
 	if assessment.guardTripped {
 		return applied, nil
 	}
-	present := make(map[string]struct{}, len(incoming))
-	for _, row := range incoming {
-		if row.kind == "content" {
-			present[row.id] = struct{}{}
-		}
-	}
-	newlyMarked := make(map[string]struct{}, len(assessment.disappeared))
-	for _, row := range assessment.disappeared {
-		newlyMarked[row.identity] = struct{}{}
-	}
-	goneByIdentity := make(map[string]storedContentRow)
-	var gone []linkRow
-	for _, row := range stored {
-		_, marked := newlyMarked[row.identity]
-		if !row.vanished && !marked {
-			continue
-		}
-		if _, returned := present[row.identity]; returned {
-			continue
-		}
-		goneByIdentity[row.identity] = row
-		gone = append(gone, row.linkRow())
-	}
-	if len(gone) == 0 {
-		return applied, nil
-	}
-
-	freshByIdentity := make(map[string]identifiedTransaction)
-	var fresh []linkRow
-	for _, row := range incoming {
-		if row.matchDate == "" {
-			continue
-		}
-		exists, err := storedRowExists(ctx, transaction, target, row.kind, row.id)
-		if err != nil {
-			return applied, err
-		}
-		if exists {
-			continue
-		}
-		view := row.linkRow()
-		freshByIdentity[view.identity] = row
-		fresh = append(fresh, view)
-	}
-
-	for _, pair := range linkReplacements(gone, fresh) {
-		previous, final := goneByIdentity[pair.disappeared], freshByIdentity[pair.replacement]
+	newlyMarked := assessment.identities()
+	for _, pair := range found.pairs {
+		previous, final := found.goneByIdentity[pair.disappeared], found.freshByIdentity[pair.replacement]
 		if previous.digest == final.digest {
 			continue
 		}
@@ -101,25 +139,25 @@ func applyReplacements(
 	return applied, nil
 }
 
-func storedRowExists(
+// storedRowState reports whether the row is stored, and whether it took over a provisional row.
+func storedRowState(
 	ctx context.Context,
 	transaction *sql.Tx,
 	target accountTarget,
 	kind, identity string,
-) (bool, error) {
-	var found int
-	err := transaction.QueryRowContext(ctx, `
-		SELECT 1 FROM transactions
+) (exists, replacedAnother bool, err error) {
+	err = transaction.QueryRowContext(ctx, `
+		SELECT supersedes_digest IS NOT NULL FROM transactions
 		WHERE source_account_key = ? AND identity_kind = ? AND identity = ?
-	`, target.key[:], kind, identity).Scan(&found)
+	`, target.key[:], kind, identity).Scan(&replacedAnother)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("check stored transaction: %w", err)
+		return false, false, fmt.Errorf("check stored transaction: %w", err)
 	}
 
-	return true, nil
+	return true, replacedAnother, nil
 }
 
 // convertProvisionalRow gives the stored provisional row the final row's identity and content. The

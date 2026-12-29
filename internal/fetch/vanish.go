@@ -11,7 +11,7 @@ import (
 // A stored row with a content identity (no usable entry reference) that is missing from a fetch
 // response inside the requested window has *disappeared*. Banks that book a card payment
 // provisionally and replace it later (provisional-rows plan) make exactly such rows vanish. This
-// file only observes and marks that; linking a vanished row with its replacement is separate.
+// file only observes and marks that; finding a vanished row's replacement is separate.
 
 // storedContentRow is one stored content-identity row, with what the linking rule later compares.
 type storedContentRow struct {
@@ -33,19 +33,22 @@ type vanishAssessment struct {
 	disappeared []storedContentRow
 	// inWindow counts every stored in-window content row, marked or not: the guard's denominator.
 	inWindow int
-	// guardTripped is true when so many rows would disappear that the response is treated as
-	// incomplete. Nothing is then marked or linked for the account in this fetch.
+	// guardTripped is true when so many rows would disappear without a final version that the
+	// response is treated as incomplete. Nothing is then marked or linked for the account in this
+	// fetch.
 	guardTripped bool
 }
 
 const (
-	// vanishGuardFloor is the number of simultaneous disappearances that is always plausible.
+	// vanishGuardFloor is the number of simultaneous unexplained disappearances that is always
+	// plausible.
 	vanishGuardFloor = 3
 )
 
 // disappearedRows compares the stored content rows of one account with the content identities this
 // response carries, over the inclusive window [from, to]. present holds identities of content-kind
-// rows only; reference-identity rows are never compared. It is pure: no clock, no database.
+// rows only; reference-identity rows are never compared. The result is not guarded yet. It is pure:
+// no clock, no database.
 func disappearedRows(stored []storedContentRow, present map[string]struct{}, from, to string) vanishAssessment {
 	var assessment vanishAssessment
 	for _, row := range stored {
@@ -62,18 +65,44 @@ func disappearedRows(stored []storedContentRow, present map[string]struct{}, fro
 		assessment.disappeared = append(assessment.disappeared, row)
 	}
 	sortByBookingAndIdentity(assessment.disappeared)
-	assessment.guardTripped = vanishGuardTrips(len(assessment.disappeared), assessment.inWindow)
-	if assessment.guardTripped {
-		assessment.disappeared = nil
-	}
 
 	return assessment
 }
 
+// guarded applies the sanity guard. explained holds the identities of rows whose final version the
+// response carries: they left because the bank finished them, which is no sign of an incomplete
+// response however many there are. Content rows are mostly the ones a bank has yet to finish, so
+// after a few days without booking all of them can be replaced at once.
+func (a vanishAssessment) guarded(explained map[string]struct{}) vanishAssessment {
+	unexplained := 0
+	for _, row := range a.disappeared {
+		if _, found := explained[row.identity]; !found {
+			unexplained++
+		}
+	}
+	a.guardTripped = vanishGuardTrips(unexplained, a.inWindow)
+	if a.guardTripped {
+		a.disappeared = nil
+	}
+
+	return a
+}
+
+// identities is the set of newly disappeared rows, by identity.
+func (a vanishAssessment) identities() map[string]struct{} {
+	identities := make(map[string]struct{}, len(a.disappeared))
+	for _, row := range a.disappeared {
+		identities[row.identity] = struct{}{}
+	}
+
+	return identities
+}
+
 // vanishGuardTrips reports whether more than max(3, half) of the account's in-window content rows
-// would disappear at once, which looks like an incomplete response rather than a bank rewriting rows.
-func vanishGuardTrips(disappearing, inWindow int) bool {
-	return disappearing > vanishGuardFloor && disappearing*2 > inWindow
+// would disappear at once with no final version in sight, which looks like an incomplete response
+// rather than a bank rewriting rows.
+func vanishGuardTrips(unexplained, inWindow int) bool {
+	return unexplained > vanishGuardFloor && unexplained*2 > inWindow
 }
 
 func sortByBookingAndIdentity(rows []storedContentRow) {
@@ -129,38 +158,37 @@ func loadContentRows(
 	return stored, nil
 }
 
-// markDisappeared compares the stored rows with this response and writes `vanished_at` for the
-// newly disappeared ones. It runs inside the account's store transaction before the ordinary upsert,
-// so a crash can never leave a mark without the rows the response carried. It returns the
-// assessment so the caller can act on the (unmarked) stored rows and on a tripped guard.
-func markDisappeared(
-	ctx context.Context,
-	transaction *sql.Tx,
-	target accountTarget,
-	incoming []identifiedTransaction,
-	from, to string,
-	now time.Time,
-) (vanishAssessment, []storedContentRow, error) {
-	stored, err := loadContentRows(ctx, transaction, target, from, to)
-	if err != nil {
-		return vanishAssessment{}, nil, err
-	}
+// contentIdentities is the set of content identities a response carries.
+func contentIdentities(incoming []identifiedTransaction) map[string]struct{} {
 	present := make(map[string]struct{}, len(incoming))
 	for _, row := range incoming {
 		if row.kind == "content" {
 			present[row.id] = struct{}{}
 		}
 	}
-	assessment := disappearedRows(stored, present, from, to)
+
+	return present
+}
+
+// markDisappeared writes `vanished_at` for the rows a guarded assessment found newly disappeared.
+// It runs inside the account's store transaction before the ordinary upsert, so a crash can never
+// leave a mark without the rows the response carried.
+func markDisappeared(
+	ctx context.Context,
+	transaction *sql.Tx,
+	target accountTarget,
+	assessment vanishAssessment,
+	now time.Time,
+) error {
 	for _, row := range assessment.disappeared {
 		if _, err := transaction.ExecContext(ctx, `
 			UPDATE transactions SET vanished_at = ?
 			WHERE source_account_key = ? AND identity_kind = 'content' AND identity = ?
 			  AND vanished_at IS NULL
 		`, now.Unix(), target.key[:], row.identity); err != nil {
-			return vanishAssessment{}, nil, fmt.Errorf("mark disappeared transaction: %w", err)
+			return fmt.Errorf("mark disappeared transaction: %w", err)
 		}
 	}
 
-	return assessment, stored, nil
+	return nil
 }
